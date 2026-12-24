@@ -159,9 +159,12 @@ function ShellFrame({ role, user, children }: ShellProps) {
                             {initials(user.name)}
                         </span>
                         <span className="min-w-0 flex-1">
-                            <span className="block truncate text-sm font-semibold text-gray-900">
+                            <Link
+                                href="/profile"
+                                className="block truncate text-sm font-semibold text-gray-900 transition hover:text-purple-700 hover:underline"
+                            >
                                 {user.name}
-                            </span>
+                            </Link>
                             <span className="block truncate text-[11px] text-gray-500">
                                 {user.email}
                             </span>

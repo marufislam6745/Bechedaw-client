@@ -230,6 +230,16 @@ const Navbar = () => {
 
                                             </DropdownMenuGroup>
 
+                                            <DropdownMenuGroup>
+
+                                                <Link href="/profile">
+                                                    <DropdownMenuLabel className="font-bold text-base">
+                                                        Profile
+                                                    </DropdownMenuLabel>
+                                                </Link>
+
+                                            </DropdownMenuGroup>
+
                                             <DropdownMenuSeparator />
 
                                             <DropdownMenuGroup>
