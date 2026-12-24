@@ -9,6 +9,7 @@ import {
     PackageCheck,
     PackageSearch,
     ShoppingBag,
+    TriangleAlert,
     Truck,
 } from "lucide-react";
 
@@ -48,7 +49,8 @@ const nextLabel: Partial<Record<OrderStatus, string>> = {
 };
 
 export function SellerOrders() {
-    const { orders, user, updateOrderStatus, cancelOrder, pushToast } = useDashboard();
+    const { orders, ordersLoading, ordersError, user, updateOrderStatus, cancelOrder, pushToast } =
+        useDashboard();
 
     const [query, setQuery] = useState("");
     const [status, setStatus] = useState<StatusFilter>("all");
@@ -93,11 +95,35 @@ export function SellerOrders() {
         };
     }, [mine]);
 
-    function advance(order: Order) {
+    if (ordersLoading) {
+        return (
+            <Panel>
+                <EmptyState
+                    icon={ShoppingBag}
+                    title="Loading orders…"
+                    description="Fetching the orders placed on your products from the server."
+                />
+            </Panel>
+        );
+    }
+
+    if (ordersError) {
+        return (
+            <Panel>
+                <EmptyState
+                    icon={TriangleAlert}
+                    title="Could not load orders"
+                    description={ordersError}
+                />
+            </Panel>
+        );
+    }
+
+    async function advance(order: Order) {
         const target = nextStatus[order.status];
         if (!target) return;
-        updateOrderStatus(order.id, target);
-        pushToast(`${order.id} moved to ${target}`, "success");
+        const updated = await updateOrderStatus(order.id, target);
+        if (updated) pushToast(`${order.id} moved to ${target}`, "success");
     }
 
     const columns: Column<Order>[] = [
@@ -181,7 +207,7 @@ export function SellerOrders() {
                         <Btn
                             variant="success"
                             className="h-8 px-2 text-xs"
-                            onClick={() => advance(order)}
+                            onClick={() => void advance(order)}
                         >
                             <Truck size={14} /> {nextLabel[order.status]}
                         </Btn>
@@ -311,6 +337,12 @@ export function SellerOrders() {
                             </Detail>
                             <Detail label="Ordered on">{formatDate(tracking.date)}</Detail>
                             <Detail label="Order ID">{tracking.id}</Detail>
+                            <Detail label="Delivery date">
+                                {tracking.deliveryDate || "—"}
+                            </Detail>
+                            <Detail label="Contact number">
+                                {tracking.contactNumber || "—"}
+                            </Detail>
                             <Detail label="Shipping address" className="col-span-2 sm:col-span-3">
                                 {tracking.address}
                             </Detail>
@@ -319,8 +351,8 @@ export function SellerOrders() {
                         {nextStatus[tracking.status] ? (
                             <Btn
                                 variant="success"
-                                onClick={() => {
-                                    advance(tracking);
+                                onClick={async () => {
+                                    await advance(tracking);
                                     setTracking(null);
                                 }}
                             >
@@ -345,9 +377,8 @@ export function SellerOrders() {
                         </Btn>
                         <Btn
                             variant="danger"
-                            onClick={() => {
-                                if (refunding) {
-                                    cancelOrder(refunding.id);
+                            onClick={async () => {
+                                if (refunding && (await cancelOrder(refunding.id))) {
                                     pushToast(`${refunding.id} refunded to the buyer`, "info");
                                 }
                                 setRefunding(null);

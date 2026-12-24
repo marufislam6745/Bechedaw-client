@@ -17,21 +17,22 @@ import {
 import { formatCurrency, formatNumber } from "@/src/lib/format";
 import type { Product } from "@/src/lib/mock-data";
 import { ApiError, productsApi } from "@/src/lib/api";
-import { addProductToCart } from "@/src/lib/cart";
 import { authClient } from "@/src/lib/auth-client";
-import { isRole, ROLE_DASHBOARD } from "@/src/lib/roles";
+import { isRole } from "@/src/lib/roles";
 import { Badge, StatusBadge } from "@/src/components/dashboard/badge";
 import { ProductThumb } from "@/src/components/dashboard/product-thumb";
 import { EmptyState, Panel } from "@/src/components/dashboard/panel";
 import { Btn } from "@/src/components/dashboard/controls";
+import { OrderConfirmDialog } from "@/src/components/order-confirm-dialog";
 
 /**
  * Public product detail view for `/browselisting/[id]`.
  *
- * "Buy Now" writes the item into the shared localStorage cart (see
- * `src/lib/cart.ts`) and routes the visitor into their dashboard checkout —
- * or to the sign in page when nobody is authenticated, in which case the
- * cart is still there after login.
+ * "Buy Now" opens the responsive order confirmation dialog (see
+ * `src/components/order-confirm-dialog.tsx`): the buyer reviews the product,
+ * fills in the required delivery address, delivery date and contact number,
+ * and "Order Now" persists the order — together with all delivery
+ * information — to the MongoDB `orders` collection through the API.
  */
 export function ProductDetails({ productId }: { productId: string }) {
     const router = useRouter();
@@ -40,7 +41,8 @@ export function ProductDetails({ productId }: { productId: string }) {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [notFound, setNotFound] = useState(false);
-    const [buying, setBuying] = useState(false);
+    const [orderOpen, setOrderOpen] = useState(false);
+    const [signedIn, setSignedIn] = useState(false);
     const [reloadKey, setReloadKey] = useState(0);
 
     useEffect(() => {
@@ -76,33 +78,20 @@ export function ProductDetails({ productId }: { productId: string }) {
         setReloadKey((key) => key + 1);
     };
 
+    /* Opens the order confirmation dialog (session is only probed so the
+       dialog can explain the sign in step to visitors without one). */
     const handleBuyNow = async () => {
-        if (!product || product.quantity <= 0 || buying) return;
-        setBuying(true);
+        if (!product || product.quantity <= 0) return;
+        let role: string | null = null;
         try {
-            addProductToCart(product.id, 1, product.quantity);
-
-            let destination = "/login?next=/dashboard";
-            try {
-                const { data } = await authClient.getSession();
-                const raw = (data?.user as { role?: unknown } | undefined)?.role;
-                const role = isRole(raw) ? raw : null;
-
-                if (role === "user" || role === "seller") {
-                    // The dashboard browse page hosts the cart and checkout.
-                    destination = `${ROLE_DASHBOARD[role]}/browse`;
-                } else if (role === "admin") {
-                    // Admins moderate the store instead of shopping.
-                    destination = ROLE_DASHBOARD.admin;
-                }
-            } catch {
-                /* No readable session — fall back to the sign in page. */
-            }
-
-            router.push(destination);
-        } finally {
-            setBuying(false);
+            const { data } = await authClient.getSession();
+            const raw = (data?.user as { role?: unknown } | undefined)?.role;
+            role = isRole(raw) ? raw : null;
+        } catch {
+            role = null;
         }
+        setSignedIn(role !== null);
+        setOrderOpen(true);
     };
 
     if (loading) {
@@ -237,25 +226,28 @@ export function ProductDetails({ productId }: { productId: string }) {
                     <div className="flex flex-col gap-2 sm:flex-row">
                         <Btn
                             onClick={handleBuyNow}
-                            disabled={outOfStock || buying}
+                            disabled={outOfStock}
                             className="sm:flex-1"
                         >
-                            <Zap size={16} />{" "}
-                            {buying
-                                ? "Adding to cart…"
-                                : outOfStock
-                                  ? "Out of stock"
-                                  : "Buy Now"}
+                            <Zap size={16} /> {outOfStock ? "Out of stock" : "Buy Now"}
                         </Btn>
                         <Btn variant="secondary" onClick={() => router.push("/browselisting")}>
                             Continue shopping
                         </Btn>
                     </div>
                     <p className="text-xs text-gray-500">
-                        Buy Now adds this item to your cart and takes you to checkout.
+                        Buy Now opens the order confirmation — add your delivery details and
+                        press Order Now to place the order.
                     </p>
                 </div>
             </div>
+
+            <OrderConfirmDialog
+                open={orderOpen}
+                product={product}
+                signedIn={signedIn}
+                onClose={() => setOrderOpen(false)}
+            />
         </main>
     );
 }

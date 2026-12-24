@@ -5,7 +5,7 @@
  * (`credentials: "include"`) and responses are unwrapped from the
  * `{ success, data, message }` envelope used by the server.
  */
-import type { PlatformUser, Product, Review, ReviewStatus } from "@/src/lib/mock-data";
+import type { Order, OrderStatus, PlatformUser, Product, Review, ReviewStatus } from "@/src/lib/mock-data";
 import type { AccountStatus } from "@/src/lib/roles";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
@@ -94,6 +94,45 @@ export const usersApi = {
 
     setStatus: (id: string, status: AccountStatus) =>
         request<PlatformUser>(`/users/${id}/status`, {
+            method: "PATCH",
+            body: JSON.stringify({ status }),
+        }),
+};
+
+export interface NewOrderItem {
+    productId: string;
+    qty: number;
+}
+
+export interface NewOrderInput {
+    items: NewOrderItem[];
+    address?: string;
+    method?: string;
+    /** Requested delivery date (`YYYY-MM-DD`). */
+    deliveryDate?: string;
+    /** Buyer contact number for delivery updates. */
+    contactNumber?: string;
+}
+
+/**
+ * Order APIs (see `project-server/src/modules/order`).
+ *
+ * `list()` is scoped by the server from the session: admins get every order
+ * (read-only), sellers get the orders for their own products plus the ones
+ * they placed, buyers only get their own. `setStatus()` is rejected server
+ * side for admins and for anyone who does not own the order.
+ */
+export const ordersApi = {
+    list: () => request<Order[]>("/orders"),
+
+    create: (input: NewOrderInput) =>
+        request<Order[]>("/orders", {
+            method: "POST",
+            body: JSON.stringify(input),
+        }),
+
+    setStatus: (id: string, status: OrderStatus) =>
+        request<Order>(`/orders/${id}/status`, {
             method: "PATCH",
             body: JSON.stringify({ status }),
         }),

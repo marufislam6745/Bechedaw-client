@@ -6,17 +6,15 @@ import {
     useContext,
     useEffect,
     useMemo,
-    useRef,
     useState,
     type ReactNode,
 } from "react";
 
-import { productsApi, reviewsApi, usersApi, type NewProductInput, type ProductPatch } from "@/src/lib/api";
+import { ordersApi, productsApi, reviewsApi, usersApi, type NewProductInput, type ProductPatch } from "@/src/lib/api";
 import { readCart, writeCart } from "@/src/lib/cart";
 import type { AccountStatus, DashboardUser } from "@/src/lib/roles";
 import {
     seedActivity,
-    seedOrders,
     seedTransactions,
     type Activity,
     type ActivityType,
@@ -53,6 +51,8 @@ type DashboardContextValue = {
     productsLoading: boolean;
     productsError: string | null;
     orders: Order[];
+    ordersLoading: boolean;
+    ordersError: string | null;
     users: PlatformUser[];
     usersLoading: boolean;
     usersError: string | null;
@@ -76,11 +76,11 @@ type DashboardContextValue = {
     cartCount: () => number;
     cartTotal: () => number;
 
-    /* orders --------------------------------------------------------- */
-    placeOrder: (input?: PlaceOrderInput) => Order[];
-    cancelOrder: (orderId: string) => void;
+    /* orders (API backed) --------------------------------------------- */
+    placeOrder: (input?: PlaceOrderInput) => Promise<Order[]>;
+    cancelOrder: (orderId: string) => Promise<boolean>;
     removeOrder: (orderId: string) => void;
-    updateOrderStatus: (orderId: string, status: OrderStatus) => void;
+    updateOrderStatus: (orderId: string, status: OrderStatus) => Promise<Order | null>;
 
     /* reviews (API backed) ------------------------------------------- */
     addReview: (input: {
@@ -126,9 +126,11 @@ export function DashboardProvider({
     const [myProducts, setMyProducts] = useState<Product[]>([]);
     const [productsLoading, setProductsLoading] = useState(true);
     const [productsError, setProductsError] = useState<string | null>(null);
-    // The admin dashboard only shows real (API backed) data; the other role
-    // dashboards keep their local demo seeds for domains the API does not model.
-    const [orders, setOrders] = useState<Order[]>(user.role === "admin" ? [] : seedOrders);
+    // Orders are fully API backed: the server scopes the list by session
+    // (admin = every order, seller = own sales + own purchases, buyer = own).
+    const [orders, setOrders] = useState<Order[]>([]);
+    const [ordersLoading, setOrdersLoading] = useState(true);
+    const [ordersError, setOrdersError] = useState<string | null>(null);
     const [users, setUsers] = useState<PlatformUser[]>([]);
     const [usersLoading, setUsersLoading] = useState(user.role === "admin");
     const [usersError, setUsersError] = useState<string | null>(null);
@@ -144,8 +146,6 @@ export function DashboardProvider({
     const [cart, setCart] = useState<CartItem[]>([]);
     const [wishlist, setWishlist] = useState<string[]>([]);
     const [toasts, setToasts] = useState<Toast[]>([]);
-
-    const orderSeq = useRef(1042);
 
     /* ------------------------------------------- cart: localStorage sharing */
 
@@ -305,6 +305,38 @@ export function DashboardProvider({
         };
     }, [user.id]);
 
+    /* --------------------------------------------- orders: API loading */
+
+    useEffect(() => {
+        let cancelled = false;
+        const loadOrders = async () => {
+            setOrdersLoading(true);
+            try {
+                // The server scopes this by session: every order for admins,
+                // their own sales (and purchases) for sellers and only their
+                // own purchases for buyers.
+                const all = await ordersApi.list();
+                if (!cancelled) {
+                    setOrders(all);
+                    setOrdersError(null);
+                }
+            } catch (error) {
+                if (!cancelled) {
+                    setOrdersError(
+                        error instanceof Error ? error.message : "Failed to load orders",
+                    );
+                }
+            } finally {
+                if (!cancelled) setOrdersLoading(false);
+            }
+        };
+
+        void loadOrders();
+        return () => {
+            cancelled = true;
+        };
+    }, [user.id]);
+
     /** Sellers are derived from the real account list + live listing counts. */
     const sellers = useMemo<SellerProfile[]>(() => {
         return users
@@ -457,6 +489,18 @@ export function DashboardProvider({
         [products, applyProductUpdate, toastError],
     );
 
+    /** Mirrors a server side stock change into the local catalogue state. */
+    const syncLocalStock = useCallback((productId: string, delta: number) => {
+        const apply = (list: Product[]) =>
+            list.map((entry) =>
+                entry.id === productId
+                    ? { ...entry, quantity: Math.max(entry.quantity + delta, 0) }
+                    : entry,
+            );
+        setProducts(apply);
+        setMyProducts(apply);
+    }, []);
+
     /* --------------------------------------------------------- catalogue */
 
     const isInWishlist = useCallback(
@@ -533,122 +577,95 @@ export function DashboardProvider({
     /* ------------------------------------------------------------- orders */
 
     const placeOrder = useCallback(
-        (input: PlaceOrderInput = {}) => {
+        async (input: PlaceOrderInput = {}): Promise<Order[]> => {
             const items = input.items ?? cart;
             if (items.length === 0) return [];
 
-            const created: Order[] = [];
+            try {
+                // The server validates stock, persists one order per line item
+                // in the MongoDB `orders` collection and reserves the units.
+                const created = await ordersApi.create({
+                    items: items.map((item) => ({ productId: item.productId, qty: item.qty })),
+                    ...(input.address ? { address: input.address } : {}),
+                    ...(input.method ? { method: input.method } : {}),
+                });
+                if (created.length === 0) return [];
 
-            items.forEach((item) => {
-                const product = products.find((entry) => entry.id === item.productId);
-                if (!product) return;
+                setOrders((current) => [...created, ...current]);
+                // The server already deducted the stock — mirror it locally.
+                items.forEach((item) => syncLocalStock(item.productId, -item.qty));
 
-                orderSeq.current += 1;
-                const order: Order = {
-                    id: `ORD-${orderSeq.current}`,
-                    productId: product.id,
-                    productName: product.title,
-                    emoji: "📦",
-                    qty: item.qty,
-                    total: Number((product.price * item.qty).toFixed(2)),
-                    date: new Date().toISOString(),
-                    status: "pending",
-                    buyerId: user.id,
-                    buyer: user.name,
-                    sellerId: product.sellerId,
-                    seller: product.seller,
-                    payment: "pending",
-                    method: input.method ?? "Card",
-                    address:
-                        input.address ?? "House 12, Road 5, Dhanmondi, Dhaka",
-                };
-                created.push(order);
+                created.forEach((order) => {
+                    setTransactions((current) => [
+                        {
+                            id: nextId("TXN"),
+                            date: order.date,
+                            orderId: order.id,
+                            type: "payment",
+                            amount: order.total,
+                            method: order.method,
+                            status: order.payment,
+                            customer: order.buyer,
+                            seller: order.seller,
+                        },
+                        ...current,
+                    ]);
+                });
 
-                setTransactions((current) => [
-                    {
-                        id: nextId("TXN"),
-                        date: order.date,
-                        orderId: order.id,
-                        type: "payment",
-                        amount: order.total,
-                        method: order.method,
-                        status: "pending",
-                        customer: order.buyer,
-                        seller: order.seller,
-                    },
-                    ...current,
-                ]);
-            });
+                setCart([]);
+                addActivity({
+                    type: "order",
+                    message: `${created.length} order${created.length > 1 ? "s" : ""} placed (${created
+                        .map((order) => order.id)
+                        .join(", ")})`,
+                    tone: "info",
+                });
+                pushToast("Order placed successfully 🎉");
 
-            if (created.length === 0) return [];
-
-            setOrders((current) => [...created, ...current]);
-            // Persist the stock deduction through the API (best effort).
-            items.forEach((item) => {
-                void adjustStock(item.productId, -item.qty);
-            });
-            setCart([]);
-            addActivity({
-                type: "order",
-                message: `${created.length} order${created.length > 1 ? "s" : ""} placed (${created
-                    .map((order) => order.id)
-                    .join(", ")})`,
-                tone: "info",
-            });
-            pushToast("Order placed successfully 🎉");
-
-            return created;
+                return created;
+            } catch (error) {
+                toastError("Failed to place order", error);
+                return [];
+            }
         },
-        [cart, products, user, adjustStock, addActivity, pushToast],
+        [cart, syncLocalStock, addActivity, pushToast, toastError],
     );
 
+    /** Persists a status change through the API (admins are rejected server side). */
     const updateOrderStatus = useCallback(
-        (orderId: string, status: OrderStatus) => {
-            setOrders((current) =>
-                current.map((order) =>
-                    order.id === orderId
-                        ? {
-                              ...order,
-                              status,
-                              payment:
-                                  status === "cancelled"
-                                      ? "refunded"
-                                      : status === "delivered"
-                                        ? "completed"
-                                        : order.payment,
-                          }
-                        : order,
-                ),
-            );
-            setTransactions((current) =>
-                current.map((transaction) =>
-                    transaction.orderId === orderId && transaction.type === "payment"
-                        ? {
-                              ...transaction,
-                              status:
-                                  status === "cancelled"
-                                      ? "refunded"
-                                      : status === "delivered"
-                                        ? "completed"
-                                        : transaction.status,
-                          }
-                        : transaction,
-                ),
-            );
-            pushToast(`Order ${orderId} marked as ${status}`, "info");
+        async (orderId: string, status: OrderStatus): Promise<Order | null> => {
+            try {
+                const updated = await ordersApi.setStatus(orderId, status);
+                setOrders((current) =>
+                    current.map((order) => (order.id === orderId ? updated : order)),
+                );
+                setTransactions((current) =>
+                    current.map((transaction) =>
+                        transaction.orderId === orderId && transaction.type === "payment"
+                            ? { ...transaction, status: updated.payment }
+                            : transaction,
+                    ),
+                );
+                pushToast(`Order ${orderId} marked as ${status}`, "info");
+                return updated;
+            } catch (error) {
+                toastError("Failed to update order status", error);
+                return null;
+            }
         },
-        [pushToast],
+        [pushToast, toastError],
     );
 
     const cancelOrder = useCallback(
-        (orderId: string) => {
+        async (orderId: string): Promise<boolean> => {
             const target = orders.find((order) => order.id === orderId);
-            if (!target) return;
+            if (!target) return false;
             if (!["pending", "processing"].includes(target.status)) {
                 pushToast("Only pending or processing orders can be cancelled", "error");
-                return;
+                return false;
             }
-            updateOrderStatus(orderId, "cancelled");
+            const updated = await updateOrderStatus(orderId, "cancelled");
+            if (!updated) return false;
             // Return the reserved units through the API (best effort).
             void adjustStock(target.productId, target.qty);
             addActivity({
@@ -656,6 +673,7 @@ export function DashboardProvider({
                 message: `Order ${orderId} was cancelled and refunded`,
                 tone: "warning",
             });
+            return true;
         },
         [orders, updateOrderStatus, adjustStock, pushToast, addActivity],
     );
@@ -795,6 +813,8 @@ export function DashboardProvider({
             productsLoading,
             productsError,
             orders,
+            ordersLoading,
+            ordersError,
             users,
             usersLoading,
             usersError,
@@ -841,6 +861,8 @@ export function DashboardProvider({
             productsLoading,
             productsError,
             orders,
+            ordersLoading,
+            ordersError,
             users,
             usersLoading,
             usersError,

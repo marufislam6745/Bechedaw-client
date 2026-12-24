@@ -28,11 +28,11 @@ export function WishlistManager() {
     const totalValue = saved.reduce((sum, product) => sum + product.price, 0);
     const available = saved.filter((product) => product.quantity > 0).length;
 
-    const buyAll = () => {
+    const buyAll = async () => {
         const items = saved
             .filter((product) => product.quantity > 0)
             .map((product) => ({ productId: product.id, qty: 1 }));
-        if (items.length > 0) placeOrder({ items });
+        if (items.length > 0) await placeOrder({ items });
     };
 
     return (
@@ -67,7 +67,7 @@ export function WishlistManager() {
                     actions={
                         saved.length > 0 ? (
                             <>
-                                <Btn variant="secondary" onClick={buyAll} disabled={available === 0}>
+                                <Btn variant="secondary" onClick={() => void buyAll()} disabled={available === 0}>
                                     <Zap size={15} /> Buy all in stock
                                 </Btn>
                                 <Link href={`${ROLE_DASHBOARD[user.role]}/browse`}>
@@ -147,7 +147,7 @@ export function WishlistManager() {
                                             <Btn
                                                 disabled={product.quantity <= 0}
                                                 onClick={() =>
-                                                    placeOrder({
+                                                    void placeOrder({
                                                         items: [{ productId: product.id, qty: 1 }],
                                                     })
                                                 }

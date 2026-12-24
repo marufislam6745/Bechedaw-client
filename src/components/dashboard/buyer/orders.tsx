@@ -11,6 +11,7 @@ import {
     RotateCcw,
     ShoppingBag,
     Trash,
+    TriangleAlert,
     Truck,
 } from "lucide-react";
 
@@ -38,7 +39,8 @@ const statusOptions: { value: StatusFilter; label: string }[] = [
 ];
 
 export function BuyerOrders() {
-    const { orders, user, cancelOrder, removeOrder, placeOrder, products } = useDashboard();
+    const { orders, ordersLoading, ordersError, user, cancelOrder, removeOrder, placeOrder, products } =
+        useDashboard();
 
     const [query, setQuery] = useState("");
     const [status, setStatus] = useState<StatusFilter>("all");
@@ -76,10 +78,34 @@ export function BuyerOrders() {
         };
     }, [mine]);
 
-    const reorder = (order: Order) => {
+    if (ordersLoading) {
+        return (
+            <Panel>
+                <EmptyState
+                    icon={ShoppingBag}
+                    title="Loading orders…"
+                    description="Fetching your orders from the server."
+                />
+            </Panel>
+        );
+    }
+
+    if (ordersError) {
+        return (
+            <Panel>
+                <EmptyState
+                    icon={TriangleAlert}
+                    title="Could not load orders"
+                    description={ordersError}
+                />
+            </Panel>
+        );
+    }
+
+    const reorder = async (order: Order) => {
         const product = products.find((entry) => entry.id === order.productId);
         if (!product) return;
-        placeOrder({ items: [{ productId: product.id, qty: order.qty }] });
+        await placeOrder({ items: [{ productId: product.id, qty: order.qty }] });
     };
 
     const columns: Column<Order>[] = [
@@ -167,7 +193,7 @@ export function BuyerOrders() {
                             <Btn
                                 variant="secondary"
                                 className="h-8 px-2 text-xs"
-                                onClick={() => reorder(order)}
+                                onClick={() => void reorder(order)}
                             >
                                 <RotateCcw size={14} /> Reorder
                             </Btn>
@@ -295,6 +321,12 @@ export function BuyerOrders() {
                             <Detail label="Ordered on">{formatDate(tracking.date)}</Detail>
                             <Detail label="Seller">{tracking.seller}</Detail>
                             <Detail label="Buyer">{tracking.buyer}</Detail>
+                            <Detail label="Delivery date">
+                                {tracking.deliveryDate || "—"}
+                            </Detail>
+                            <Detail label="Contact number">
+                                {tracking.contactNumber || "—"}
+                            </Detail>
                             <Detail label="Shipping address" className="col-span-2 sm:col-span-3">
                                 {tracking.address}
                             </Detail>
@@ -317,8 +349,8 @@ export function BuyerOrders() {
                         </Btn>
                         <Btn
                             variant="danger"
-                            onClick={() => {
-                                if (confirmCancel) cancelOrder(confirmCancel.id);
+                            onClick={async () => {
+                                if (confirmCancel) await cancelOrder(confirmCancel.id);
                                 setConfirmCancel(null);
                             }}
                         >

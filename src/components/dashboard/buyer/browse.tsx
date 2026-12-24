@@ -100,12 +100,17 @@ export function BrowseProducts() {
         product: products.find((product) => product.id === item.productId),
     }));
 
-    const checkout = () => {
-        const created = placeOrder();
+    const checkout = async () => {
+        const created = await placeOrder();
         if (created.length > 0) {
             setPlaced(created.map((order) => order.id));
             setCartOpen(false);
         }
+    };
+
+    const buyNow = async (product: Product) => {
+        const created = await placeOrder({ items: [{ productId: product.id, qty: 1 }] });
+        if (created.length > 0) setPlaced(created.map((order) => order.id));
     };
 
     return (
@@ -191,12 +196,7 @@ export function BrowseProducts() {
                                 saved={isInWishlist(product.id)}
                                 onToggleSave={() => toggleWishlist(product.id)}
                                 onAdd={() => addToCart(product.id)}
-                                onBuyNow={() => {
-                                    const created = placeOrder({
-                                        items: [{ productId: product.id, qty: 1 }],
-                                    });
-                                    if (created.length > 0) setPlaced(created.map((o) => o.id));
-                                }}
+                                onBuyNow={() => void buyNow(product)}
                             />
                         ))}
                     </div>
@@ -254,7 +254,7 @@ export function BrowseProducts() {
                                         </span>
                                     </div>
 
-                                    <Btn className="w-full" onClick={checkout}>
+                                    <Btn className="w-full" onClick={() => void checkout()}>
                                         <CircleCheck size={16} /> Checkout
                                     </Btn>
                                 </>
@@ -279,7 +279,7 @@ export function BrowseProducts() {
                         <Btn variant="secondary" onClick={() => setCartOpen(true)}>
                             View cart
                         </Btn>
-                        <Btn onClick={checkout}>Checkout</Btn>
+                        <Btn onClick={() => void checkout()}>Checkout</Btn>
                     </div>
                 </div>
             ) : null}
@@ -295,7 +295,7 @@ export function BrowseProducts() {
                         <Btn variant="secondary" onClick={() => setCartOpen(false)}>
                             Keep shopping
                         </Btn>
-                        <Btn onClick={checkout} disabled={cartLines.length === 0}>
+                        <Btn onClick={() => void checkout()} disabled={cartLines.length === 0}>
                             Checkout · {formatCurrency(cartTotal())}
                         </Btn>
                     </>

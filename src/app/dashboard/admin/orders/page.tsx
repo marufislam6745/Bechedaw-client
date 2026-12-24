@@ -1,29 +1,14 @@
-import { ClipboardList } from "lucide-react";
-
-import { EmptyState, Panel, PanelHeader } from "@/src/components/dashboard/panel";
+import { AdminOrders } from "@/src/components/dashboard/admin/orders";
 
 export const dynamic = "force-dynamic";
 
 /**
- * Admin · Manage Orders — placeholder page.
+ * Admin · Manage Orders — read-only monitor.
  *
- * The API does not persist orders yet (checkout only adjusts stock), so the
- * page renders an honest empty state until the orders module lands.
+ * Every order flows in from the API (the server scopes the list to the admin
+ * session). The admin can inspect any order but never changes a status: the
+ * seller who owns the order fulfils it, and the API rejects admin updates.
  */
 export default function AdminOrdersPage() {
-    return (
-        <div className="space-y-5">
-            <Panel>
-                <PanelHeader
-                    title="Manage orders"
-                    description="Review, moderate and fulfil every order placed on Bechedaw.com."
-                />
-                <EmptyState
-                    icon={ClipboardList}
-                    title="No orders yet"
-                    description="Orders will show up here as soon as checkout starts persisting them to the database."
-                />
-            </Panel>
-        </div>
-    );
+    return <AdminOrders />;
 }

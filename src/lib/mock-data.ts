@@ -7,9 +7,9 @@ export type { AccountStatus };
  *
  * The dashboards are fully interactive: every widget reads from the shared
  * `DashboardStore` (see `src/components/dashboard/store.tsx`). Products,
- * platform users/sellers and reviews are loaded from and persisted to the
- * Express API (see `src/lib/api.ts`); the constants below only seed the
- * domains the API does not expose yet (orders, transactions, activity).
+ * platform users/sellers, reviews and orders are loaded from and persisted
+ * to the Express API (see `src/lib/api.ts`); the constants below only seed
+ * the domains the API does not expose yet (transactions, activity).
  */
 
 /* ------------------------------------------------------------------ types */
@@ -62,6 +62,10 @@ export type Order = {
     payment: PaymentStatus;
     method: string;
     address: string;
+    /** Requested delivery date (`YYYY-MM-DD`), empty when not collected. */
+    deliveryDate: string;
+    /** Buyer contact number for delivery updates, empty when not collected. */
+    contactNumber: string;
 };
 
 export type PlatformUser = {
@@ -146,181 +150,6 @@ function ago(hours?: number): string {
     const ms = hours === undefined ? DAY : hours * HOUR;
     return new Date(now - ms).toISOString();
 }
-
-/* ----------------------------------------------------------- seed: orders */
-
-export const seedOrders: Order[] = [
-    {
-        id: "ORD-1041",
-        productId: "prd-1",
-        productName: "Aurora Wireless Headphones",
-        emoji: "🎧",
-        qty: 1,
-        total: 129,
-        date: ago(4),
-        status: "processing",
-        buyerId: "usr-1",
-        buyer: "Ayesha Rahman",
-        sellerId: "sel-1",
-        seller: "Nova Tech Hub",
-        payment: "completed",
-        method: "Card",
-        address: "House 12, Road 5, Dhanmondi, Dhaka",
-    },
-    {
-        id: "ORD-1040",
-        productId: "prd-6",
-        productName: "Harvest Organic Green Tea",
-        emoji: "🍵",
-        qty: 3,
-        total: 54,
-        date: ago(20),
-        status: "shipped",
-        buyerId: "usr-1",
-        buyer: "Ayesha Rahman",
-        sellerId: "sel-4",
-        seller: "Green Leaf Market",
-        payment: "completed",
-        method: "bKash",
-        address: "House 12, Road 5, Dhanmondi, Dhaka",
-    },
-    {
-        id: "ORD-1039",
-        productId: "prd-3",
-        productName: "Terra Ceramic Planter Set",
-        emoji: "🪴",
-        qty: 2,
-        total: 84,
-        date: ago(52),
-        status: "delivered",
-        buyerId: "usr-1",
-        buyer: "Ayesha Rahman",
-        sellerId: "sel-2",
-        seller: "Aurora Home",
-        payment: "completed",
-        method: "Card",
-        address: "House 12, Road 5, Dhanmondi, Dhaka",
-    },
-    {
-        id: "ORD-1038",
-        productId: "prd-2",
-        productName: "Nimbus Mechanical Keyboard",
-        emoji: "⌨️",
-        qty: 1,
-        total: 89,
-        date: ago(76),
-        status: "cancelled",
-        buyerId: "usr-1",
-        buyer: "Ayesha Rahman",
-        sellerId: "sel-1",
-        seller: "Nova Tech Hub",
-        payment: "refunded",
-        method: "Card",
-        address: "House 12, Road 5, Dhanmondi, Dhaka",
-    },
-    {
-        id: "ORD-1037",
-        productId: "prd-7",
-        productName: "Lumen Desk Lamp",
-        emoji: "💡",
-        qty: 1,
-        total: 54,
-        date: ago(9),
-        status: "pending",
-        buyerId: "usr-5",
-        buyer: "Nusrat Jahan",
-        sellerId: "sel-6",
-        seller: "Lumen Studio",
-        payment: "pending",
-        method: "Nagad",
-        address: "Jail Road, Rangpur",
-    },
-    {
-        id: "ORD-1036",
-        productId: "prd-9",
-        productName: "Zenith Stainless Steel Bottle",
-        emoji: "🥤",
-        qty: 2,
-        total: 52,
-        date: ago(30),
-        status: "delivered",
-        buyerId: "usr-2",
-        buyer: "Tanvir Hossain",
-        sellerId: "sel-6",
-        seller: "Lumen Studio",
-        payment: "completed",
-        method: "bKash",
-        address: "Khalishpur, Khulna",
-    },
-    {
-        id: "ORD-1035",
-        productId: "prd-8",
-        productName: "Trailblazer Canvas Backpack",
-        emoji: "🎒",
-        qty: 1,
-        total: 58,
-        date: ago(14),
-        status: "shipped",
-        buyerId: "usr-7",
-        buyer: "Farhana Karim",
-        sellerId: "sel-3",
-        seller: "Pixel Wears",
-        payment: "completed",
-        method: "Card",
-        address: "Nathullabad, Barishal",
-    },
-    {
-        id: "ORD-1034",
-        productId: "prd-12",
-        productName: "Flex Resistance Band Kit",
-        emoji: "🏋️",
-        qty: 1,
-        total: 35,
-        date: ago(44),
-        status: "delivered",
-        buyerId: "usr-9",
-        buyer: "Sumaiya Aktar",
-        sellerId: "sel-4",
-        seller: "Green Leaf Market",
-        payment: "completed",
-        method: "bKash",
-        address: "Kandirpar, Cumilla",
-    },
-    {
-        id: "ORD-1033",
-        productId: "prd-5",
-        productName: "Stride Everyday Sneakers",
-        emoji: "👟",
-        qty: 1,
-        total: 65,
-        date: ago(2),
-        status: "pending",
-        buyerId: "usr-1",
-        buyer: "Ayesha Rahman",
-        sellerId: "sel-3",
-        seller: "Pixel Wears",
-        payment: "pending",
-        method: "Card",
-        address: "House 12, Road 5, Dhanmondi, Dhaka",
-    },
-    {
-        id: "ORD-1032",
-        productId: "prd-11",
-        productName: "Meadow Scented Candle Trio",
-        emoji: "🕯️",
-        qty: 2,
-        total: 64,
-        date: ago(60),
-        status: "delivered",
-        buyerId: "usr-1",
-        buyer: "Ayesha Rahman",
-        sellerId: "sel-2",
-        seller: "Aurora Home",
-        payment: "completed",
-        method: "Card",
-        address: "House 12, Road 5, Dhanmondi, Dhaka",
-    },
-];
 
 /* ------------------------------------------------------- seed: transactions */
 
