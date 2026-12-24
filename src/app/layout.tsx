@@ -1,5 +1,5 @@
 import { Geist, Geist_Mono } from "next/font/google"
-
+import { Toaster } from "react-hot-toast";
 import "./globals.css"
 import { ThemeProvider } from "@/src/components/theme-provider"
 import { cn } from "@/src/lib/utils";
@@ -29,6 +29,7 @@ export default function RootLayout({
         <ThemeProvider>
           <Navbar></Navbar>
           {children}
+          <Toaster></Toaster>
           <Chatbot></Chatbot>
           <Footer></Footer>
         </ThemeProvider>

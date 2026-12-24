@@ -20,6 +20,18 @@ export const auth = betterAuth({
                 input: true,
                 defaultValue: "user"
             },
+            number: {
+                type: "string",
+                required: false,
+            },
+            address: {
+                type: "string",
+                required: false,
+            },
+            description: {
+                type: "string",
+                required: false,
+            },
             // Account lifecycle flag enforced by `project-server` middleware.
             // Missing on legacy accounts, which means `active`.
             status: {
