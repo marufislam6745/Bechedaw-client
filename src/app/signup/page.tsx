@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Eye, EyeOff, Mail, Lock, User, UserCircle } from "lucide-react";
 import { authClient } from "@/src/lib/auth-client";
 import { useRouter } from "next/navigation";
+import toast from "react-hot-toast";
 
 
 export default function SignUpPage() {
@@ -25,13 +26,13 @@ export default function SignUpPage() {
             callbackURL:'/dashboard'
         })
         if(data){
-            console.log("Account create Successfully")
+            toast.success("Account create Successfully")
             // New accounts land on their own role dashboard immediately.
             router.push('/')
             router.refresh()
         }
         if(error){
-            console.log(error.message || 'Something error!')
+            toast.error(error.message || 'Something error!')
         }
     }
 

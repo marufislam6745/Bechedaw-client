@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Eye, EyeOff, Mail, Lock } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/src/lib/auth-client";
+import toast from "react-hot-toast";
 
 export default function LogInPage() {
     const [showPassword, setShowPassword] = useState(false);
@@ -23,7 +24,7 @@ export default function LogInPage() {
             callbackURL: '/dashboard'
         })
         if (data) {
-            console.log("Login Successfully")
+            toast.success("Login Successfully")
             // `/dashboard` forwards every user to their own role dashboard.
             // The public "Buy Now" flow can pass `?next=` — only same-site
             // paths are honoured to avoid open redirects.
@@ -34,7 +35,7 @@ export default function LogInPage() {
             router.refresh()
         }
         if (error) {
-            console.log(error.message || 'Something error!')
+            toast.error(error.message || 'Something error!')
         }
     }
 
