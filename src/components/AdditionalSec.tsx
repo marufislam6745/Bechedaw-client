@@ -26,7 +26,7 @@ const categories = [
         description: "Phones, laptops & gadgets",
         image: "https://images.unsplash.com/photo-1498049794561-7780e7231661?w=800",
         icon: Smartphone,
-        count: "120+ Items",
+        count: "Get Items",
         color: "from-blue-500 to-indigo-600",
         bg: "bg-blue-50",
     },
@@ -35,7 +35,7 @@ const categories = [
         description: "Furniture for every space",
         image: "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=800",
         icon: Armchair,
-        count: "85+ Items",
+        count: "Get Items",
         color: "from-orange-400 to-amber-600",
         bg: "bg-orange-50",
     },
@@ -44,7 +44,7 @@ const categories = [
         description: "Cars, bikes & more",
         image: "https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?w=800",
         icon: CarFront,
-        count: "65+ Items",
+        count: "Get Items",
         color: "from-emerald-500 to-green-600",
         bg: "bg-emerald-50",
     },
@@ -53,7 +53,7 @@ const categories = [
         description: "Books & educational items",
         image: "https://images.unsplash.com/photo-1507842217343-583bb7270b66?w=800",
         icon: BookOpen,
-        count: "200+ Items",
+        count: "Get Items",
         color: "from-purple-500 to-violet-600",
         bg: "bg-purple-50",
     },
@@ -62,7 +62,7 @@ const categories = [
         description: "Clothing & accessories",
         image: "https://images.unsplash.com/photo-1445205170230-053b83016050?w=800",
         icon: Shirt,
-        count: "150+ Items",
+        count: "Get Items",
         color: "from-pink-500 to-rose-600",
         bg: "bg-pink-50",
     },
@@ -71,7 +71,7 @@ const categories = [
         description: "Everything for your home",
         image: "https://images.unsplash.com/photo-1556911220-e15b29be8c8f?w=800",
         icon: Refrigerator,
-        count: "90+ Items",
+        count: "Get Items",
         color: "from-cyan-500 to-blue-600",
         bg: "bg-cyan-50",
     },
@@ -189,7 +189,6 @@ export default function AdditionalSecPage() {
                             return (
                                 <motion.a
                                     key={category.name}
-                                    href={`/products?category=${encodeURIComponent(category.name)}`}
                                     variants={itemVariants}
                                     whileHover={{ y: -9, scale: 1.02 }}
                                     whileTap={{ scale: 0.97 }}

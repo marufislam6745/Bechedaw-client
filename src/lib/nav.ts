@@ -9,7 +9,6 @@ import {
     LayoutDashboard,
     MessageSquare,
     Package,
-    ShoppingBag,
     Star,
     Store,
     TrendingUp,
@@ -131,12 +130,6 @@ export const NAV: Record<Role, NavGroup[]> = {
             title: "Shopping",
             items: [
                 {
-                    label: "Browse & Purchase",
-                    href: "/dashboard/user/browse",
-                    icon: ShoppingBag,
-                    hint: "Search the catalogue, add to cart and check out",
-                },
-                {
                     label: "Wishlist",
                     href: "/dashboard/user/wishlist",
                     icon: Heart,
@@ -225,12 +218,6 @@ export const NAV: Record<Role, NavGroup[]> = {
             title: "Buyer Studio",
             hint: "Seller accounts can also shop like any buyer",
             items: [
-                {
-                    label: "Browse & Purchase",
-                    href: "/dashboard/seller/browse",
-                    icon: ShoppingBag,
-                    hint: "Shop the whole catalogue with your seller account",
-                },
                 {
                     label: "Wishlist",
                     href: "/dashboard/seller/wishlist",
