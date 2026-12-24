@@ -11,13 +11,12 @@ import {
     type ReactNode,
 } from "react";
 
-import { productsApi, usersApi, type NewProductInput, type ProductPatch } from "@/src/lib/api";
+import { productsApi, reviewsApi, usersApi, type NewProductInput, type ProductPatch } from "@/src/lib/api";
 import { readCart, writeCart } from "@/src/lib/cart";
 import type { AccountStatus, DashboardUser } from "@/src/lib/roles";
 import {
     seedActivity,
     seedOrders,
-    seedReviews,
     seedTransactions,
     type Activity,
     type ActivityType,
@@ -58,8 +57,10 @@ type DashboardContextValue = {
     usersLoading: boolean;
     usersError: string | null;
     sellers: SellerProfile[];
-    transactions: Transaction[];
     reviews: Review[];
+    reviewsLoading: boolean;
+    reviewsError: string | null;
+    transactions: Transaction[];
     activity: Activity[];
     cart: CartItem[];
     wishlist: string[];
@@ -81,16 +82,16 @@ type DashboardContextValue = {
     removeOrder: (orderId: string) => void;
     updateOrderStatus: (orderId: string, status: OrderStatus) => void;
 
-    /* reviews -------------------------------------------------------- */
+    /* reviews (API backed) ------------------------------------------- */
     addReview: (input: {
         productId: string;
         rating: number;
         comment: string;
         targetType?: "product" | "seller";
-    }) => void;
-    deleteReview: (reviewId: string) => void;
-    setReviewStatus: (reviewId: string, status: ReviewStatus) => void;
-    setReviewReply: (reviewId: string, reply: string) => void;
+    }) => Promise<Review | null>;
+    deleteReview: (reviewId: string) => Promise<boolean>;
+    setReviewStatus: (reviewId: string, status: ReviewStatus) => Promise<boolean>;
+    setReviewReply: (reviewId: string, reply: string) => Promise<boolean>;
 
     /* products (API backed) ------------------------------------------ */
     addProduct: (input: NewProductInput) => Promise<Product | null>;
@@ -134,9 +135,9 @@ export function DashboardProvider({
     const [transactions, setTransactions] = useState<Transaction[]>(
         user.role === "admin" ? [] : seedTransactions,
     );
-    const [reviews, setReviews] = useState<Review[]>(
-        user.role === "admin" ? [] : seedReviews,
-    );
+    const [reviews, setReviews] = useState<Review[]>([]);
+    const [reviewsLoading, setReviewsLoading] = useState(true);
+    const [reviewsError, setReviewsError] = useState<string | null>(null);
     const [activity, setActivity] = useState<Activity[]>(
         user.role === "admin" ? [] : seedActivity,
     );
@@ -272,6 +273,38 @@ export function DashboardProvider({
         };
     }, [user.role]);
 
+    /* -------------------------------------------- reviews: API loading */
+
+    useEffect(() => {
+        let cancelled = false;
+        const loadReviews = async () => {
+            setReviewsLoading(true);
+            try {
+                // The server scopes this by session: all reviews for admins,
+                // reviews on their products (plus their own) for sellers and
+                // only their own reviews for buyers.
+                const all = await reviewsApi.list();
+                if (!cancelled) {
+                    setReviews(all);
+                    setReviewsError(null);
+                }
+            } catch (error) {
+                if (!cancelled) {
+                    setReviewsError(
+                        error instanceof Error ? error.message : "Failed to load reviews",
+                    );
+                }
+            } finally {
+                if (!cancelled) setReviewsLoading(false);
+            }
+        };
+
+        void loadReviews();
+        return () => {
+            cancelled = true;
+        };
+    }, [user.id]);
+
     /** Sellers are derived from the real account list + live listing counts. */
     const sellers = useMemo<SellerProfile[]>(() => {
         return users
@@ -283,8 +316,8 @@ export function DashboardProvider({
     }, [users, products]);
 
     /**
-     * Admin activity feed: local moderation events merged with real account
-     * and listing events, newest first.
+     * Admin activity feed: local moderation events merged with real account,
+     * listing and review events, newest first.
      */
     const activityFeed = useMemo<Activity[]>(() => {
         if (user.role !== "admin") return activity;
@@ -309,12 +342,23 @@ export function DashboardProvider({
                 time: product.createdAt,
                 tone: "success" as const,
             })),
+            ...reviews.map((review) => ({
+                id: `act-review-${review.id}`,
+                type: "review" as ActivityType,
+                message:
+                    review.status === "flagged"
+                        ? `Review flagged for moderation on ${review.productName}`
+                        : `New ${review.rating}-star review on ${review.productName}`,
+                actor: review.author,
+                time: review.date,
+                tone: (review.rating <= 2 ? "warning" : "info") as Activity["tone"],
+            })),
         ];
 
         return [...activity, ...derived]
             .sort((a, b) => +new Date(b.time) - +new Date(a.time))
             .slice(0, 60);
-    }, [user.role, activity, users, products]);
+    }, [user.role, activity, users, products, reviews]);
 
     /* ------------------------------------------- products: CRUD actions */
 
@@ -632,62 +676,74 @@ export function DashboardProvider({
 
     /* ------------------------------------------------------------ reviews */
 
+    /** Persists a new review through the API (relationships are stored server side). */
     const addReview = useCallback(
-        (input: {
+        async (input: {
             productId: string;
             rating: number;
             comment: string;
             targetType?: "product" | "seller";
-        }) => {
-            const product = products.find((entry) => entry.id === input.productId);
-            const review: Review = {
-                id: nextId("rev"),
-                productId: input.productId,
-                productName:
-                    input.targetType === "seller"
-                        ? (product?.seller ?? "Bechedaw seller")
-                        : (product?.title ?? "Product"),
-                author: user.name,
-                authorId: user.id,
-                rating: input.rating,
-                date: new Date().toISOString(),
-                comment: input.comment,
-                status: "published",
-                verified: true,
-                targetType: input.targetType ?? "product",
-            };
-            setReviews((current) => [review, ...current]);
-            pushToast("Thanks! Your review was published");
+        }): Promise<Review | null> => {
+            try {
+                const review = await reviewsApi.create(input);
+                setReviews((current) => [review, ...current]);
+                pushToast("Thanks! Your review was published");
+                return review;
+            } catch (error) {
+                toastError("Failed to submit review", error);
+                return null;
+            }
         },
-        [products, user, pushToast],
+        [pushToast, toastError],
     );
 
     const deleteReview = useCallback(
-        (reviewId: string) => {
-            setReviews((current) => current.filter((review) => review.id !== reviewId));
-            pushToast("Review deleted", "info");
+        async (reviewId: string): Promise<boolean> => {
+            try {
+                await reviewsApi.remove(reviewId);
+                setReviews((current) => current.filter((review) => review.id !== reviewId));
+                pushToast("Review deleted", "info");
+                return true;
+            } catch (error) {
+                toastError("Failed to delete review", error);
+                return false;
+            }
         },
-        [pushToast],
+        [pushToast, toastError],
     );
 
     const setReviewStatus = useCallback(
-        (reviewId: string, status: ReviewStatus) => {
-            setReviews((current) =>
-                current.map((review) => (review.id === reviewId ? { ...review, status } : review)),
-            );
-            pushToast(`Review marked as ${status}`, "info");
+        async (reviewId: string, status: ReviewStatus): Promise<boolean> => {
+            try {
+                const updated = await reviewsApi.setStatus(reviewId, status);
+                setReviews((current) =>
+                    current.map((review) => (review.id === reviewId ? updated : review)),
+                );
+                pushToast(`Review marked as ${status}`, "info");
+                return true;
+            } catch (error) {
+                toastError("Failed to update review status", error);
+                return false;
+            }
         },
-        [pushToast],
+        [pushToast, toastError],
     );
 
     const setReviewReply = useCallback(
-        (reviewId: string, reply: string) => {
-            setReviews((current) =>
-                current.map((review) => (review.id === reviewId ? { ...review, reply } : review)),
-            );
-            pushToast("Reply published");
+        async (reviewId: string, reply: string): Promise<boolean> => {
+            try {
+                const updated = await reviewsApi.setReply(reviewId, reply);
+                setReviews((current) =>
+                    current.map((review) => (review.id === reviewId ? updated : review)),
+                );
+                pushToast("Reply saved");
+                return true;
+            } catch (error) {
+                toastError("Failed to save reply", error);
+                return false;
+            }
         },
-        [pushToast],
+        [pushToast, toastError],
     );
 
     /* ----------------------------------------------------------- accounts */
@@ -745,6 +801,8 @@ export function DashboardProvider({
             sellers,
             transactions,
             reviews,
+            reviewsLoading,
+            reviewsError,
             activity: activityFeed,
             cart,
             wishlist,
@@ -789,6 +847,8 @@ export function DashboardProvider({
             sellers,
             transactions,
             reviews,
+            reviewsLoading,
+            reviewsError,
             activityFeed,
             cart,
             wishlist,

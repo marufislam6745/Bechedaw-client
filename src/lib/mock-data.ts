@@ -6,10 +6,10 @@ export type { AccountStatus };
  * Seed data for the role based dashboards.
  *
  * The dashboards are fully interactive: every widget reads from the shared
- * `DashboardStore` (see `src/components/dashboard/store.tsx`). Products and
- * platform users/sellers are loaded from and persisted to the Express API
- * (see `src/lib/api.ts`); the constants below only seed the domains the API
- * does not expose yet (orders, transactions, reviews, activity).
+ * `DashboardStore` (see `src/components/dashboard/store.tsx`). Products,
+ * platform users/sellers and reviews are loaded from and persisted to the
+ * Express API (see `src/lib/api.ts`); the constants below only seed the
+ * domains the API does not expose yet (orders, transactions, activity).
  */
 
 /* ------------------------------------------------------------------ types */
@@ -96,6 +96,9 @@ export type Review = {
     id: string;
     productId: string;
     productName: string;
+    /** Store the reviewed product belongs to (server denormalised). */
+    sellerId: string;
+    seller: string;
     author: string;
     authorId: string;
     rating: number;
@@ -105,6 +108,8 @@ export type Review = {
     reply?: string;
     verified: boolean;
     targetType: "product" | "seller";
+    createdAt: string;
+    updatedAt: string;
 };
 
 export type ActivityType =
@@ -429,116 +434,6 @@ export const seedTransactions: Transaction[] = [
         status: "completed",
         customer: "Sumaiya Aktar",
         seller: "Green Leaf Market",
-    },
-];
-
-/* ------------------------------------------------------------ seed: reviews */
-
-export const seedReviews: Review[] = [
-    {
-        id: "rev-1",
-        productId: "prd-1",
-        productName: "Aurora Wireless Headphones",
-        author: "Ayesha Rahman",
-        authorId: "usr-1",
-        rating: 5,
-        date: ago(6),
-        comment: "Noise cancellation is excellent and the battery genuinely lasts a full week.",
-        status: "published",
-        verified: true,
-        targetType: "product",
-    },
-    {
-        id: "rev-2",
-        productId: "prd-6",
-        productName: "Harvest Organic Green Tea",
-        author: "Tanvir Hossain",
-        authorId: "usr-2",
-        rating: 5,
-        date: ago(28),
-        comment: "Fresh, fragrant and well packed. Ordering again for sure.",
-        status: "published",
-        reply: "Thank you for the kind words, Tanvir! 🍵",
-        verified: true,
-        targetType: "product",
-    },
-    {
-        id: "rev-3",
-        productId: "prd-5",
-        productName: "Stride Everyday Sneakers",
-        author: "Sumaiya Aktar",
-        authorId: "usr-9",
-        rating: 3,
-        date: ago(12),
-        comment: "Comfortable but the sizing runs half a size small.",
-        status: "pending",
-        verified: true,
-        targetType: "product",
-    },
-    {
-        id: "rev-4",
-        productId: "prd-9",
-        productName: "Zenith Stainless Steel Bottle",
-        author: "Farhana Karim",
-        authorId: "usr-7",
-        rating: 4,
-        date: ago(40),
-        comment: "Keeps water cold all day. The cap feels slightly loose though.",
-        status: "published",
-        verified: false,
-        targetType: "product",
-    },
-    {
-        id: "rev-5",
-        productId: "prd-3",
-        productName: "Terra Ceramic Planter Set",
-        author: "Mehjabin Chowdhury",
-        authorId: "usr-3",
-        rating: 1,
-        date: ago(3),
-        comment: "One of the planters arrived with a hairline crack. Very disappointed.",
-        status: "flagged",
-        verified: true,
-        targetType: "product",
-    },
-    {
-        id: "rev-6",
-        productId: "prd-2",
-        productName: "Nimbus Mechanical Keyboard",
-        author: "Zubair Mahmud",
-        authorId: "usr-10",
-        rating: 4,
-        date: ago(50),
-        comment: "Great typing feel, though the software could use a rewrite.",
-        status: "published",
-        verified: true,
-        targetType: "product",
-    },
-    {
-        id: "rev-7",
-        productId: "prd-1",
-        productName: "Nova Tech Hub",
-        author: "Nusrat Jahan",
-        authorId: "usr-5",
-        rating: 5,
-        date: ago(18),
-        comment: "Seller answered within an hour and shipped the same day.",
-        status: "published",
-        verified: true,
-        targetType: "seller",
-    },
-    {
-        id: "rev-8",
-        productId: "prd-7",
-        productName: "Lumen Desk Lamp",
-        author: "Ayesha Rahman",
-        authorId: "usr-1",
-        rating: 4,
-        date: ago(70),
-        comment: "Lovely lamp, the wireless charging base is a nice bonus.",
-        status: "published",
-        verified: true,
-        targetType: "product",
     },
 ];
 

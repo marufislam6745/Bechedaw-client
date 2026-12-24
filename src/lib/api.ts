@@ -5,7 +5,7 @@
  * (`credentials: "include"`) and responses are unwrapped from the
  * `{ success, data, message }` envelope used by the server.
  */
-import type { PlatformUser, Product } from "@/src/lib/mock-data";
+import type { PlatformUser, Product, Review, ReviewStatus } from "@/src/lib/mock-data";
 import type { AccountStatus } from "@/src/lib/roles";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
@@ -96,5 +96,46 @@ export const usersApi = {
         request<PlatformUser>(`/users/${id}/status`, {
             method: "PATCH",
             body: JSON.stringify({ status }),
+        }),
+};
+
+export interface NewReviewInput {
+    productId: string;
+    rating: number;
+    comment: string;
+    targetType?: "product" | "seller";
+}
+
+/**
+ * Review APIs (see `project-server/src/modules/review`).
+ *
+ * `list()` is scoped by the server from the session: admins get every review,
+ * sellers get reviews on their own products plus the ones they wrote, buyers
+ * only get their own.
+ */
+export const reviewsApi = {
+    list: () => request<Review[]>("/reviews"),
+
+    create: (input: NewReviewInput) =>
+        request<Review>("/reviews", {
+            method: "POST",
+            body: JSON.stringify(input),
+        }),
+
+    setStatus: (id: string, status: ReviewStatus) =>
+        request<Review>(`/reviews/${id}/status`, {
+            method: "PATCH",
+            body: JSON.stringify({ status }),
+        }),
+
+    setReply: (id: string, reply: string) =>
+        request<Review>(`/reviews/${id}/reply`, {
+            method: "PATCH",
+            body: JSON.stringify({ reply }),
+        }),
+
+    remove: (id: string) =>
+        request<null>(`/reviews/${id}`, {
+            method: "DELETE",
         }),
 };

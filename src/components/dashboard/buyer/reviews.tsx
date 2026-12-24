@@ -12,7 +12,8 @@ import { Btn, Field, SelectInput, TextArea } from "@/src/components/dashboard/co
 import { RatingInput, RatingStars, StatusBadge, Badge } from "@/src/components/dashboard/badge";
 
 export function BuyerReviews() {
-    const { reviews, products, user, addReview, deleteReview } = useDashboard();
+    const { reviews, reviewsLoading, reviewsError, products, user, addReview, deleteReview } =
+        useDashboard();
 
     const mine = useMemo(
         () => reviews.filter((review) => review.authorId === user.id),
@@ -24,6 +25,7 @@ export function BuyerReviews() {
     const [rating, setRating] = useState(5);
     const [comment, setComment] = useState("");
     const [formOpen, setFormOpen] = useState(false);
+    const [submitting, setSubmitting] = useState(false);
 
     // Products arrive from the API after mount; fall back to the first one.
     const selectedProductId = productId || products[0]?.id || "";
@@ -33,12 +35,21 @@ export function BuyerReviews() {
         : 0;
     const fiveStar = mine.filter((review) => review.rating === 5).length;
 
-    const submit = () => {
-        if (!selectedProductId || comment.trim().length < 3) return;
-        addReview({ productId: selectedProductId, rating, comment: comment.trim(), targetType });
-        setComment("");
-        setRating(5);
-        setFormOpen(false);
+    const submit = async () => {
+        if (!selectedProductId || comment.trim().length < 3 || submitting) return;
+        setSubmitting(true);
+        const created = await addReview({
+            productId: selectedProductId,
+            rating,
+            comment: comment.trim(),
+            targetType,
+        });
+        setSubmitting(false);
+        if (created) {
+            setComment("");
+            setRating(5);
+            setFormOpen(false);
+        }
     };
 
     return (
@@ -122,8 +133,11 @@ export function BuyerReviews() {
                         </Field>
 
                         <div className="flex flex-wrap gap-2">
-                            <Btn onClick={submit} disabled={comment.trim().length < 3}>
-                                Publish review
+                            <Btn
+                                onClick={() => void submit()}
+                                disabled={comment.trim().length < 3 || submitting}
+                            >
+                                {submitting ? "Publishing…" : "Publish review"}
                             </Btn>
                             <Btn variant="ghost" onClick={() => setFormOpen(false)}>
                                 Cancel
@@ -138,7 +152,19 @@ export function BuyerReviews() {
                     title="My reviews"
                     description="Everything you have published as a buyer."
                 />
-                {mine.length === 0 ? (
+                {reviewsLoading ? (
+                    <div className="space-y-3 px-4 pb-5 sm:px-5">
+                        {Array.from({ length: 3 }).map((_, index) => (
+                            <div key={index} className="h-16 animate-pulse rounded-lg bg-purple-50" />
+                        ))}
+                    </div>
+                ) : reviewsError ? (
+                    <EmptyState
+                        icon={MessageSquare}
+                        title="Could not load your reviews"
+                        description={reviewsError}
+                    />
+                ) : mine.length === 0 ? (
                     <EmptyState
                         icon={Star}
                         title="You have not reviewed anything yet"
@@ -152,7 +178,7 @@ export function BuyerReviews() {
                 ) : (
                     <ul className="divide-y divide-purple-50">
                         {mine.map((review) => (
-                            <ReviewRow key={review.id} review={review} onDelete={() => deleteReview(review.id)} />
+                            <ReviewRow key={review.id} review={review} onDelete={() => void deleteReview(review.id)} />
                         ))}
                     </ul>
                 )}
@@ -179,7 +205,7 @@ function ReviewRow({ review, onDelete }: { review: Review; onDelete: () => void 
                         <RatingStars value={review.rating} />
                         <span className="text-xs text-gray-400">{formatDate(review.date)}</span>
                         {review.verified ? (
-                            <Badge tone="emerald">Verified purchase</Badge>
+                            <Badge tone="emerald">Verified account</Badge>
                         ) : null}
                     </div>
                 </div>

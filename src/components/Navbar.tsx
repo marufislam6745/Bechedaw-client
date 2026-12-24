@@ -21,7 +21,7 @@ const Navbar = () => {
     const navLinks = [
         { name: "Home", href: "/" },
         { name: "Browse Listings", href: "/browselisting" },
-        { name: "Category", href: "/category" },
+        { name: "Categories", href: "/categories" },
     ];
 
     const { data: session } = authClient.useSession()
@@ -115,6 +115,16 @@ const Navbar = () => {
                                             <Link href="/dashboard">
                                                 <DropdownMenuLabel className="font-bold text-base">
                                                     Dashboard
+                                                </DropdownMenuLabel>
+                                            </Link>
+
+                                        </DropdownMenuGroup>                                 
+
+                                        <DropdownMenuGroup>
+
+                                            <Link href="/profile">
+                                                <DropdownMenuLabel className="font-bold text-base">
+                                                    Profile
                                                 </DropdownMenuLabel>
                                             </Link>
 

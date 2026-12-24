@@ -16,7 +16,7 @@ import Image from "next/image";
 
 const quickLinks = [
     { name: "Home", href: "/" },
-    { name: "All Products", href: "/products" },
+    { name: "All Products", href: "/browselisting" },
     { name: "Categories", href: "/categories" },
     { name: "About Us", href: "/about" },
     { name: "Contact Us", href: "/contact" },

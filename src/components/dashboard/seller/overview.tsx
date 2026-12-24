@@ -39,15 +39,8 @@ export function SellerOverview() {
         [orders, user],
     );
     const myReviews = useMemo(
-        () =>
-            reviews.filter((review) =>
-                myProducts.some(
-                    (product) =>
-                        product.id === review.productId &&
-                        (product.sellerId === user.id || product.seller === user.name),
-                ),
-            ),
-        [reviews, myProducts, user],
+        () => reviews.filter((review) => review.sellerId === user.id),
+        [reviews, user.id],
     );
 
     const stats = useMemo(() => {
@@ -258,7 +251,7 @@ export function SellerOverview() {
                     icon={MessageSquare}
                     label="Reviews to handle"
                     value={formatNumber(
-                        reviews.filter((review) => review.status !== "published").length,
+                        myReviews.filter((review) => review.status !== "published").length,
                     )}
                     href="/dashboard/seller/reviews"
                 />

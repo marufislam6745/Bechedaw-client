@@ -49,6 +49,7 @@ const typeOptions: { value: TypeFilter; label: string }[] = [
     { value: "user", label: "Users" },
     { value: "seller", label: "Sellers" },
     { value: "product", label: "Products" },
+    { value: "review", label: "Reviews" },
 ];
 
 export function ActivityFeed() {

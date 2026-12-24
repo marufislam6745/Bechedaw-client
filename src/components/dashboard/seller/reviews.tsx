@@ -28,36 +28,28 @@ const statusOptions: { value: StatusFilter; label: string }[] = [
 ];
 
 export function SellerReviews() {
-    const { reviews, products, user, setReviewStatus, setReviewReply, deleteReview, pushToast } =
-        useDashboard();
+    const {
+        reviews,
+        reviewsLoading,
+        reviewsError,
+        user,
+        setReviewStatus,
+        setReviewReply,
+        deleteReview,
+    } = useDashboard();
 
-    const productIds = useMemo(
-        () =>
-            new Set(
-                products
-                    .filter(
-                        (product) =>
-                            product.sellerId === user.id || product.seller === user.name,
-                    )
-                    .map((product) => product.id),
-            ),
-        [products, user],
-    );
-
+    // The server already scopes the feed to this seller's products (plus the
+    // reviews they wrote themselves), so only keep the ones on their listings.
     const mine = useMemo(
-        () =>
-            reviews.filter(
-                (review) =>
-                    productIds.has(review.productId) ||
-                    (review.targetType === "seller" && review.productName === user.name),
-            ),
-        [reviews, productIds, user.name],
+        () => reviews.filter((review) => review.sellerId === user.id),
+        [reviews, user.id],
     );
 
     const [query, setQuery] = useState("");
     const [status, setStatus] = useState<StatusFilter>("all");
     const [replying, setReplying] = useState<Review | null>(null);
     const [replyDraft, setReplyDraft] = useState("");
+    const [savingReply, setSavingReply] = useState(false);
     const [confirmDelete, setConfirmDelete] = useState<Review | null>(null);
 
     const visible = useMemo(() => {
@@ -98,12 +90,15 @@ export function SellerReviews() {
         setReplyDraft(review.reply ?? "");
     }
 
-    function saveReply() {
-        if (!replying) return;
-        setReviewReply(replying.id, replyDraft.trim());
-        pushToast(`Reply saved for ${replying.productName}`, "success");
-        setReplying(null);
-        setReplyDraft("");
+    async function saveReply() {
+        if (!replying || savingReply) return;
+        setSavingReply(true);
+        const saved = await setReviewReply(replying.id, replyDraft.trim());
+        setSavingReply(false);
+        if (saved) {
+            setReplying(null);
+            setReplyDraft("");
+        }
     }
 
     return (
@@ -201,7 +196,22 @@ export function SellerReviews() {
                         />
                     </Toolbar>
 
-                    {visible.length === 0 ? (
+                    {reviewsLoading ? (
+                        <div className="space-y-3 px-4 pb-5 sm:px-5">
+                            {Array.from({ length: 4 }).map((_, index) => (
+                                <div
+                                    key={index}
+                                    className="h-16 animate-pulse rounded-lg bg-purple-50"
+                                />
+                            ))}
+                        </div>
+                    ) : reviewsError ? (
+                        <EmptyState
+                            icon={MessageSquare}
+                            title="Could not load reviews"
+                            description={reviewsError}
+                        />
+                    ) : visible.length === 0 ? (
                         <EmptyState
                             icon={MessageSquare}
                             title="No reviews found"
@@ -224,7 +234,7 @@ export function SellerReviews() {
                                                 <RatingStars value={review.rating} size={13} />
                                                 <StatusBadge status={review.status} />
                                                 {review.verified ? (
-                                                    <Badge tone="emerald">Verified purchase</Badge>
+                                                    <Badge tone="emerald">Verified account</Badge>
                                                 ) : null}
                                             </div>
                                             <p className="mt-1 text-xs text-gray-500">
@@ -237,10 +247,9 @@ export function SellerReviews() {
                                                 <Btn
                                                     variant="success"
                                                     className="h-8 px-2 text-xs"
-                                                    onClick={() => {
-                                                        setReviewStatus(review.id, "published");
-                                                        pushToast("Review published", "success");
-                                                    }}
+                                                    onClick={() =>
+                                                        void setReviewStatus(review.id, "published")
+                                                    }
                                                 >
                                                     Publish
                                                 </Btn>
@@ -249,10 +258,9 @@ export function SellerReviews() {
                                                 <Btn
                                                     variant="secondary"
                                                     className="h-8 px-2 text-xs"
-                                                    onClick={() => {
-                                                        setReviewStatus(review.id, "flagged");
-                                                        pushToast("Review flagged for moderation", "info");
-                                                    }}
+                                                    onClick={() =>
+                                                        void setReviewStatus(review.id, "flagged")
+                                                    }
                                                 >
                                                     Flag
                                                 </Btn>
@@ -304,10 +312,10 @@ export function SellerReviews() {
                         </Btn>
                         <Btn
                             variant="primary"
-                            disabled={!replyDraft.trim()}
-                            onClick={saveReply}
+                            disabled={!replyDraft.trim() || savingReply}
+                            onClick={() => void saveReply()}
                         >
-                            Publish reply
+                            {savingReply ? "Saving…" : "Publish reply"}
                         </Btn>
                     </>
                 }
@@ -353,11 +361,11 @@ export function SellerReviews() {
                         <Btn
                             variant="danger"
                             onClick={() => {
-                                if (confirmDelete) {
-                                    deleteReview(confirmDelete.id);
-                                    pushToast("Review removed", "info");
-                                }
-                                setConfirmDelete(null);
+                                void (async () => {
+                                    if (!confirmDelete) return;
+                                    const removed = await deleteReview(confirmDelete.id);
+                                    if (removed) setConfirmDelete(null);
+                                })();
                             }}
                         >
                             <Trash size={15} /> Remove
