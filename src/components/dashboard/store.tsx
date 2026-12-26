@@ -10,7 +10,7 @@ import {
     type ReactNode,
 } from "react";
 
-import { ordersApi, productsApi, reviewsApi, usersApi, type NewProductInput, type ProductPatch } from "@/src/lib/api";
+import { ordersApi, paymentsApi, productsApi, reviewsApi, usersApi, type NewProductInput, type ProductPatch } from "@/src/lib/api";
 import { readCart, writeCart } from "@/src/lib/cart";
 import type { AccountStatus, DashboardUser } from "@/src/lib/roles";
 import {
@@ -21,6 +21,7 @@ import {
     type CartItem,
     type Order,
     type OrderStatus,
+    type Payment,
     type PaymentStatus,
     type PlatformUser,
     type Product,
@@ -53,6 +54,9 @@ type DashboardContextValue = {
     orders: Order[];
     ordersLoading: boolean;
     ordersError: string | null;
+    payments: Payment[];
+    paymentsLoading: boolean;
+    paymentsError: string | null;
     users: PlatformUser[];
     usersLoading: boolean;
     usersError: string | null;
@@ -131,6 +135,11 @@ export function DashboardProvider({
     const [orders, setOrders] = useState<Order[]>([]);
     const [ordersLoading, setOrdersLoading] = useState(true);
     const [ordersError, setOrdersError] = useState<string | null>(null);
+    // Payments are written by the Stripe webhook on the server; this list is
+    // scoped there too (admin = all, seller = own sales, buyer = own).
+    const [payments, setPayments] = useState<Payment[]>([]);
+    const [paymentsLoading, setPaymentsLoading] = useState(true);
+    const [paymentsError, setPaymentsError] = useState<string | null>(null);
     const [users, setUsers] = useState<PlatformUser[]>([]);
     const [usersLoading, setUsersLoading] = useState(user.role === "admin");
     const [usersError, setUsersError] = useState<string | null>(null);
@@ -332,6 +341,38 @@ export function DashboardProvider({
         };
 
         void loadOrders();
+        return () => {
+            cancelled = true;
+        };
+    }, [user.id]);
+
+    /* -------------------------------------------- payments: API loading */
+
+    useEffect(() => {
+        let cancelled = false;
+        const loadPayments = async () => {
+            setPaymentsLoading(true);
+            try {
+                // The server scopes this by session: every transaction for
+                // admins, their own product sales for sellers and only the
+                // payments they made for buyers.
+                const all = await paymentsApi.list();
+                if (!cancelled) {
+                    setPayments(all);
+                    setPaymentsError(null);
+                }
+            } catch (error) {
+                if (!cancelled) {
+                    setPaymentsError(
+                        error instanceof Error ? error.message : "Failed to load payments",
+                    );
+                }
+            } finally {
+                if (!cancelled) setPaymentsLoading(false);
+            }
+        };
+
+        void loadPayments();
         return () => {
             cancelled = true;
         };
@@ -815,6 +856,9 @@ export function DashboardProvider({
             orders,
             ordersLoading,
             ordersError,
+            payments,
+            paymentsLoading,
+            paymentsError,
             users,
             usersLoading,
             usersError,
@@ -863,6 +907,9 @@ export function DashboardProvider({
             orders,
             ordersLoading,
             ordersError,
+            payments,
+            paymentsLoading,
+            paymentsError,
             users,
             usersLoading,
             usersError,

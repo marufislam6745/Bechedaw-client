@@ -103,14 +103,6 @@ export default function CategoryProducts({ products }: CategoryProductsProps) {
         return result;
     }, [products, search, selectedCategory, sortBy]);
 
-    const formatPrice = (price: number) => {
-        return new Intl.NumberFormat("en-BD", {
-            style: "currency",
-            currency: "BDT",
-            maximumFractionDigits: 0,
-        }).format(price);
-    };
-
     return (
         <section className="min-h-screen bg-gray-50 py-10 sm:py-14">
             <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -248,7 +240,7 @@ export default function CategoryProducts({ products }: CategoryProductsProps) {
                                     </p>
 
                                     <p className="mb-4 text-xl font-extrabold text-purple-700">
-                                        {formatPrice(product.price)}
+                                        $ {product.price}
                                     </p>
 
                                     <div className="space-y-2 border-t border-gray-100 pt-4 text-sm text-gray-500">

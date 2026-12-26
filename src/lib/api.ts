@@ -5,7 +5,7 @@
  * (`credentials: "include"`) and responses are unwrapped from the
  * `{ success, data, message }` envelope used by the server.
  */
-import type { Order, OrderStatus, PlatformUser, Product, Review, ReviewStatus } from "@/src/lib/mock-data";
+import type { Order, OrderStatus, Payment, PlatformUser, Product, Review, ReviewStatus } from "@/src/lib/mock-data";
 import type { AccountStatus } from "@/src/lib/roles";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
@@ -144,6 +144,44 @@ export interface NewReviewInput {
     comment: string;
     targetType?: "product" | "seller";
 }
+
+/** Stripe Checkout Session handed back by `POST /payments/checkout`. */
+export interface CheckoutSession {
+    url: string;
+    sessionId: string;
+}
+
+/** Read-only answer of `GET /payments/session/:id` for the success page. */
+export interface PaymentSessionStatus {
+    status: "paid" | "processing";
+    orderIds: string[];
+    amount: number;
+    currency: string;
+    transactionId: string;
+    payments: Payment[];
+}
+
+/**
+ * Payment APIs (see `project-server/src/modules/payment`).
+ *
+ * `list()` is scoped by the server from the session: admins get every
+ * transaction on the platform, sellers get the successful payments for their
+ * own products, buyers only get their own. `checkout()` opens Stripe — the
+ * order and payment records are written by the Stripe webhook, never by the
+ * browser, so a failed or cancelled payment leaves the database untouched.
+ */
+export const paymentsApi = {
+    list: () => request<Payment[]>("/payments"),
+
+    checkout: (input: NewOrderInput) =>
+        request<CheckoutSession>("/payments/checkout", {
+            method: "POST",
+            body: JSON.stringify(input),
+        }),
+
+    sessionStatus: (sessionId: string) =>
+        request<PaymentSessionStatus>(`/payments/session/${encodeURIComponent(sessionId)}`),
+};
 
 /**
  * Review APIs (see `project-server/src/modules/review`).

@@ -8,10 +8,10 @@ import { CalendarDays, Loader2, MapPin, Phone, ShieldCheck, TriangleAlert, X } f
 import { cn } from "cn";
 import { formatCurrency } from "@/src/lib/format";
 import type { Product } from "@/src/lib/mock-data";
-import { ordersApi } from "@/src/lib/api";
+import { paymentsApi } from "@/src/lib/api";
 import { addProductToCart } from "@/src/lib/cart";
 import { authClient } from "@/src/lib/auth-client";
-import { isRole, ROLE_DASHBOARD } from "@/src/lib/roles";
+import { isRole } from "@/src/lib/roles";
 import { ProductThumb } from "@/src/components/dashboard/product-thumb";
 import { Btn } from "@/src/components/dashboard/controls";
 
@@ -51,9 +51,11 @@ const todayISO = (): string => {
  *
  * Shows the product image + title on top, collects the three required
  * delivery fields (address, date, contact number), validates them and then
- * submits the order to `POST /api/v1/orders`, which persists everything in
- * the MongoDB `orders` collection. On success the buyer lands on their
- * order list; visitors without a session keep the pre-existing funnel
+ * hands the browser over to Stripe Checkout. Nothing is written to the
+ * database here: the order and payment records are only created by the
+ * signed Stripe webhook after the payment succeeds (see
+ * `project-server/src/modules/payment`), so a failed or cancelled payment
+ * leaves no trace. Visitors without a session keep the pre-existing funnel
  * (item into the cart, then the sign in page).
  */
 export function OrderConfirmDialog({ open, product, signedIn, onClose }: OrderConfirmDialogProps) {
@@ -68,19 +70,32 @@ export function OrderConfirmDialog({ open, product, signedIn, onClose }: OrderCo
 
     const panelRef = useRef<HTMLDivElement>(null);
 
-    /* Keep the latest onClose in a ref so the open-effect never depends on it
-       (call sites pass inline arrows; a new identity per render would re-run
-       the effect and steal focus from the form inputs). */
-    const onCloseRef = useRef(onClose);
+    /* Closing resets the form (event handler — not an effect, so React stays
+       happy) and notifies the parent. Every dismiss path funnels through it,
+       so the dialog always reopens fresh. */
+    const closeDialog = () => {
+        setAddress("");
+        setDeliveryDate("");
+        setContactNumber("");
+        setErrors({});
+        setFormError(null);
+        setSubmitting(false);
+        onClose();
+    };
+
+    /* Keep the latest closeDialog in a ref so the open-effect never depends
+       on it (call sites pass inline arrows; a new identity per render would
+       re-run the effect and steal focus from the form inputs). */
+    const closeRef = useRef(closeDialog);
     useEffect(() => {
-        onCloseRef.current = onClose;
+        closeRef.current = closeDialog;
     });
 
     useEffect(() => {
         if (!open) return;
 
         const onKeyDown = (event: KeyboardEvent) => {
-            if (event.key === "Escape") onCloseRef.current();
+            if (event.key === "Escape") closeRef.current();
         };
         document.addEventListener("keydown", onKeyDown);
 
@@ -92,17 +107,6 @@ export function OrderConfirmDialog({ open, product, signedIn, onClose }: OrderCo
             document.removeEventListener("keydown", onKeyDown);
             document.body.style.overflow = previousOverflow;
         };
-    }, [open]);
-
-    /* Fresh form every time the dialog opens. */
-    useEffect(() => {
-        if (!open) return;
-        setAddress("");
-        setDeliveryDate("");
-        setContactNumber("");
-        setErrors({});
-        setFormError(null);
-        setSubmitting(false);
     }, [open]);
 
     if (!open || !product) return null;
@@ -149,7 +153,7 @@ export function OrderConfirmDialog({ open, product, signedIn, onClose }: OrderCo
         try {
             /* Re-check the session at submit time — the cookie is what the
                API trusts anyway, so a stale dialog cannot forge a buyer. */
-            let role = null as string | null;
+            let role: string | null = null;
             try {
                 const { data } = await authClient.getSession();
                 const raw = (data?.user as { role?: unknown } | undefined)?.role;
@@ -162,35 +166,32 @@ export function OrderConfirmDialog({ open, product, signedIn, onClose }: OrderCo
                 // Nobody signed in: keep the pre-existing funnel — the item
                 // goes into the shared cart and the flow continues at sign in.
                 addProductToCart(product.id, 1, product.quantity);
-                onCloseRef.current();
+                closeRef.current();
                 router.push("/login?next=/dashboard");
                 return;
             }
 
-            const created = await ordersApi.create({
+            /* Open the Stripe Checkout Session. No order or payment document
+               is written yet — the signed Stripe webhook creates both, but
+               only after the payment actually succeeded. */
+            const checkout = await paymentsApi.checkout({
                 items: [{ productId: product.id, qty: 1 }],
                 address: address.trim(),
                 deliveryDate,
                 contactNumber: contactNumber.trim(),
             });
 
-            if (created.length === 0) {
-                setFormError("Could not place the order. Please try again.");
+            if (!checkout.url) {
+                setFormError("Could not start the secure checkout. Please try again.");
+                setSubmitting(false);
                 return;
             }
 
-            // Everything is persisted — take the buyer to their order list.
-            onCloseRef.current();
-            router.push(
-                role === "seller"
-                    ? `${ROLE_DASHBOARD.seller}/my-orders`
-                    : role === "admin"
-                      ? `${ROLE_DASHBOARD.admin}/orders`
-                      : `${ROLE_DASHBOARD.user}/orders`,
-            );
+            // Hand the browser over to Stripe — keep the spinner up while it
+            // loads (submitting stays true on purpose).
+            window.location.assign(checkout.url);
         } catch (cause) {
-            setFormError(cause instanceof Error ? cause.message : "Could not place the order");
-        } finally {
+            setFormError(cause instanceof Error ? cause.message : "Could not start the checkout");
             setSubmitting(false);
         }
     };
@@ -202,7 +203,7 @@ export function OrderConfirmDialog({ open, product, signedIn, onClose }: OrderCo
         <div className="fixed inset-0 z-80 flex items-end justify-center overflow-y-auto p-4 sm:items-center">
             <div
                 className="fixed inset-0 bg-gray-900/40 backdrop-blur-[2px]"
-                onClick={onClose}
+                onClick={closeDialog}
                 aria-hidden
             />
             <div
@@ -234,7 +235,7 @@ export function OrderConfirmDialog({ open, product, signedIn, onClose }: OrderCo
                     </div>
                     <button
                         type="button"
-                        onClick={onClose}
+                        onClick={closeDialog}
                         aria-label="Close dialog"
                         className="rounded-full p-1.5 text-gray-500 transition hover:bg-white/80 hover:text-purple-700"
                     >
@@ -382,7 +383,8 @@ export function OrderConfirmDialog({ open, product, signedIn, onClose }: OrderCo
                         <Btn type="submit" className="w-full" disabled={submitting}>
                             {submitting ? (
                                 <>
-                                    <Loader2 size={16} className="animate-spin" /> Placing order…
+                                    <Loader2 size={16} className="animate-spin" /> Redirecting to
+                                    Stripe…
                                 </>
                             ) : (
                                 <>
@@ -391,7 +393,8 @@ export function OrderConfirmDialog({ open, product, signedIn, onClose }: OrderCo
                             )}
                         </Btn>
                         <p className="mt-2 text-center text-[11px] text-gray-400">
-                            Your delivery details are saved with the order.
+                            You will complete payment on Stripe&apos;s secure page — the order is
+                            saved only after the payment succeeds.
                         </p>
                     </div>
                 </form>

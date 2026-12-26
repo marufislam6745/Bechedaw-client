@@ -16,7 +16,7 @@ export type { AccountStatus };
 
 export type ProductStatus = "active" | "draft" | "pending" | "out-of-stock" | "inactive";
 export type OrderStatus = "pending" | "processing" | "shipped" | "delivered" | "cancelled";
-export type PaymentStatus = "completed" | "pending" | "failed" | "refunded";
+export type PaymentStatus = "completed" | "paid" | "pending" | "failed" | "refunded";
 export type ReviewStatus = "published" | "pending" | "flagged";
 export type SellerStatus = "active" | "suspended" | "pending";
 export type TransactionType = "payment" | "payout" | "refund" | "commission";
@@ -77,6 +77,29 @@ export type PlatformUser = {
     emailVerified: boolean;
     createdAt: string;
     updatedAt: string;
+};
+
+/**
+ * A settled payment record from the MongoDB `payments` collection — only
+ * written by the server after the Stripe webhook confirms the payment.
+ */
+export type Payment = {
+    id: string;
+    orderId: string;
+    productId: string;
+    productTitle: string;
+    buyerId: string;
+    buyer: string;
+    sellerId: string;
+    seller: string;
+    /** Stripe payment intent shown as the transaction id. */
+    transactionId: string;
+    amount: number;
+    currency: string;
+    /** Payment method label, e.g. `Card`, `VISA`. */
+    method: string;
+    status: PaymentStatus;
+    date: string;
 };
 
 /** A platform user with the `seller` role plus their live listing count. */

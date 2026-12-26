@@ -31,10 +31,18 @@ import { OrderConfirmDialog } from "@/src/components/order-confirm-dialog";
  * "Buy Now" opens the responsive order confirmation dialog (see
  * `src/components/order-confirm-dialog.tsx`): the buyer reviews the product,
  * fills in the required delivery address, delivery date and contact number,
- * and "Order Now" persists the order — together with all delivery
- * information — to the MongoDB `orders` collection through the API.
+ * and "Order Now" hands the browser over to Stripe Checkout. Order and
+ * payment records are written by the Stripe webhook only after the payment
+ * succeeds — a cancelled payment (`?payment=cancelled`) simply returns here
+ * with a notice and creates nothing.
  */
-export function ProductDetails({ productId }: { productId: string }) {
+export function ProductDetails({
+    productId,
+    paymentCancelled = false,
+}: {
+    productId: string;
+    paymentCancelled?: boolean;
+}) {
     const router = useRouter();
 
     const [product, setProduct] = useState<Product | null>(null);
@@ -159,6 +167,13 @@ export function ProductDetails({ productId }: { productId: string }) {
 
     return (
         <main className="mx-auto w-full max-w-6xl space-y-5 px-4 py-8 sm:px-6">
+            {paymentCancelled ? (
+                <p className="flex items-start gap-2 rounded-xl bg-amber-50 px-4 py-3 text-sm font-medium text-amber-700 ring-1 ring-amber-100 ring-inset">
+                    <TriangleAlert size={16} className="mt-0.5 shrink-0" aria-hidden />
+                    Payment was cancelled — no order or payment was created. You can try again
+                    whenever you are ready.
+                </p>
+            ) : null}
             <Link
                 href="/browselisting"
                 className="inline-flex items-center gap-1.5 text-sm font-semibold text-purple-700 transition hover:text-purple-900"

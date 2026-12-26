@@ -68,6 +68,7 @@ const statusTone: Record<string, Tone> = {
     cancelled: "rose",
     /* payments */
     completed: "emerald",
+    paid: "emerald",
     failed: "rose",
     refunded: "fuchsia",
     /* accounts */
