@@ -2,8 +2,7 @@ import { IProductResponse } from "./product";
 
 export const getAllProducts = async () => {
   try {
-    const response = await fetch(
-      `${process.env.NEXT_PUBLIC_API_URL}/api/v1/products`,
+    const response = await fetch( `${process.env.NEXT_PUBLIC_API_URL}/api/v1/products`,
       {
         cache: "no-store",
       }
