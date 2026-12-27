@@ -470,7 +470,7 @@ export function SellerApplicationsManager() {
                             <li>
                                 Set{" "}
                                 <code className="rounded bg-purple-50 px-1 py-0.5 text-xs">
-                                    sellerStatus: approved
+                                    status: active
                                 </code>{" "}
                                 on their account.
                             </li>

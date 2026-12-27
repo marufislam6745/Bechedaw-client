@@ -121,6 +121,7 @@ export const productsApi = {
 export const usersApi = {
     list: () => request<PlatformUser[]>("/users"),
 
+    /** Sets the single `status` field: suspend/activate accounts and activate `pending` sellers. */
     setStatus: (id: string, status: AccountStatus) =>
         request<PlatformUser>(`/users/${id}/status`, {
             method: "PATCH",

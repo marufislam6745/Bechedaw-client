@@ -21,12 +21,14 @@ import { DataTable, Toolbar, type Column } from "@/src/components/dashboard/tabl
 import { RoleBadge, StatusBadge } from "@/src/components/dashboard/badge";
 import { Modal } from "@/src/components/dashboard/modal";
 
-type StatusFilter = "all" | "active" | "suspended";
+/** One filter over the single `status` field: active | suspended | pending. */
+type StatusFilter = "all" | "active" | "suspended" | "pending";
 
 const statusOptions: { value: StatusFilter; label: string }[] = [
     { value: "all", label: "Any status" },
     { value: "active", label: "Active" },
     { value: "suspended", label: "Suspended" },
+    { value: "pending", label: "Pending" },
 ];
 
 export function SellersManager() {
@@ -111,7 +113,11 @@ export function SellersManager() {
             align: "right",
             render: (seller) => {
                 const isSelf = seller.id === sessionUser.id;
+                // One field drives everything: pending sellers are activated,
+                // active accounts can be suspended, suspended ones reactivate.
+                const pending = seller.status === "pending";
                 const suspended = seller.status === "suspended";
+                const canActivate = pending || suspended;
                 return (
                     <div className="flex flex-wrap items-center justify-end gap-1.5">
                         <Btn
@@ -122,15 +128,24 @@ export function SellersManager() {
                             <Eye size={14} /> View
                         </Btn>
                         <Btn
-                            variant="secondary"
+                            variant={pending ? "success" : "secondary"}
                             className="h-8 px-2 text-xs"
                             disabled={isSelf}
-                            title={isSelf ? "You cannot suspend your own account" : undefined}
+                            title={
+                                isSelf
+                                    ? "You cannot suspend your own account"
+                                    : pending
+                                      ? "Set status to active — unlocks the Seller Dashboard"
+                                      : undefined
+                            }
                             onClick={() =>
-                                void updateUserStatus(seller.id, suspended ? "active" : "suspended")
+                                void updateUserStatus(
+                                    seller.id,
+                                    canActivate ? "active" : "suspended",
+                                )
                             }
                         >
-                            {suspended ? (
+                            {canActivate ? (
                                 <>
                                     <UserCheck size={14} /> Activate
                                 </>
@@ -181,7 +196,7 @@ export function SellersManager() {
             <Panel>
                 <PanelHeader
                     title="Manage all sellers"
-                    description="Every account with the seller role and their live listing count, straight from the database."
+                    description="Every account with the seller role, its status and live listing count, straight from the database."
                 />
 
                 <Toolbar>

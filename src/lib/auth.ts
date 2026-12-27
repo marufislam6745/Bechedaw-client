@@ -32,13 +32,30 @@ export const auth = betterAuth({
                 type: "string",
                 required: false,
             },
-            // Account lifecycle flag enforced by `project-server` middleware.
-            // Missing on legacy accounts, which means `active`.
+            // Single account lifecycle flag enforced by `project-server`
+            // middleware and the Next.js route guards. Missing on legacy
+            // accounts, which means `active`. `pending` is reserved for
+            // sellers awaiting admin activation.
             status: {
-                type: ["active", "suspended"],
+                type: ["active", "suspended", "pending"],
                 input: true,
                 defaultValue: "active"
             }
         }
+    },
+    databaseHooks: {
+        user: {
+            create: {
+                // Registration with the `seller` role starts in `pending`:
+                // the account works like a regular buyer until an admin sets
+                // its status to `active` from the All Sellers dashboard.
+                before: async (user) => {
+                    if ((user as { role?: unknown }).role === "seller") {
+                        return { data: { ...user, status: "pending" } };
+                    }
+                    return { data: user };
+                },
+            },
+        },
     },
 });

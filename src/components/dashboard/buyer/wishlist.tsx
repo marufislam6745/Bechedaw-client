@@ -12,7 +12,7 @@ import { EmptyState, Panel, PanelBody, PanelHeader, StatCard } from "@/src/compo
 import { Btn } from "@/src/components/dashboard/controls";
 import { Badge, StatusBadge } from "@/src/components/dashboard/badge";
 import { ProductThumb } from "@/src/components/dashboard/product-thumb";
-import { ROLE_DASHBOARD } from "@/src/lib/roles";
+import { ROLE_DASHBOARD, dashboardSegmentFor } from "@/src/lib/roles";
 
 export function WishlistManager() {
     const { products, wishlist, toggleWishlist, addToCart, placeOrder, user } = useDashboard();
@@ -70,7 +70,7 @@ export function WishlistManager() {
                                 <Btn variant="secondary" onClick={() => void buyAll()} disabled={available === 0}>
                                     <Zap size={15} /> Buy all in stock
                                 </Btn>
-                                <Link href={`${ROLE_DASHBOARD[user.role]}/browse`}>
+                                <Link href={`${ROLE_DASHBOARD[dashboardSegmentFor(user)]}/browse`}>
                                     <Btn variant="ghost">Browse more</Btn>
                                 </Link>
                             </>
@@ -84,7 +84,7 @@ export function WishlistManager() {
                         title="Your wishlist is empty"
                         description="Tap the heart on any product while browsing to save it here."
                         action={
-                            <Link href={`${ROLE_DASHBOARD[user.role]}/browse`}>
+                            <Link href={`${ROLE_DASHBOARD[dashboardSegmentFor(user)]}/browse`}>
                                 <Btn>
                                     <ShoppingCart size={15} /> Start browsing
                                 </Btn>

@@ -10,14 +10,20 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { auth } from "@/src/lib/auth";
-import { dashboardPathFor, isRole, type DashboardUser, type Role } from "@/src/lib/roles";
+import {
+    dashboardPathFor,
+    dashboardSegmentFor,
+    isRole,
+    type DashboardUser,
+    type Role,
+} from "@/src/lib/roles";
 import type { AccountStatus } from "@/src/lib/roles";
 
 export type SessionUser = DashboardUser & { status: AccountStatus };
 
 /** Unknown/missing values fall back to `active` (legacy accounts have no field). */
 function isAccountStatus(value: unknown): value is AccountStatus {
-    return value === "active" || value === "suspended";
+    return value === "active" || value === "suspended" || value === "pending";
 }
 
 /**
@@ -69,18 +75,31 @@ export async function getSessionUser(): Promise<SessionUser | null> {
  *   `project-server/src/middleware/auth.ts`).
  * - Authenticated users who own a different dashboard are redirected to their
  *   own dashboard instead of seeing content they are not allowed to access.
+ * - Sellers whose `status` is still `pending` are treated as regular buyers
+ *   on buyer routes and sent to `/unauthorized` when they try to open the
+ *   Seller Dashboard (or any seller-only route). Once an admin sets their
+ *   status to `active` they get full access on the very next request.
  */
 export async function requireRole(role: Role): Promise<SessionUser> {
     const user = await getSessionUser();
     if (!user) redirect("/login");
     if (user.status === "suspended") redirect("/unauthorized");
     if (user.role !== role) {
-        // An approved seller who still has a buyer route open (for example the
-        // Become a Seller page they applied from) lands on their seller
-        // dashboard instead of the generic unauthorized page.
         if (role === "user" && user.role === "seller") {
-            redirect(dashboardPathFor(user.role));
+            // Activated sellers land on their own dashboard instead of the
+            // buyer pages they may still have open (for example the Become a
+            // Seller page they applied from). Pending sellers keep the full
+            // buyer experience until an admin activates them.
+            if (user.status !== "pending") {
+                redirect(dashboardPathFor(user.role));
+            }
+            return user;
         }
+        redirect("/unauthorized");
+    }
+    // A registered-but-not-yet-activated seller may not enter the Seller
+    // Dashboard or any seller-only route.
+    if (role === "seller" && user.status === "pending") {
         redirect("/unauthorized");
     }
     return user;
@@ -96,6 +115,10 @@ export async function requireAuth(): Promise<SessionUser> {
 
 /** Sends an authenticated user to their own dashboard (used by `/dashboard`). */
 export async function redirectToRoleDashboard(): Promise<never> {
-    const role = await getRole();
-    redirect(dashboardPathFor(role));
+    const user = await getSessionUser();
+    if (!user) redirect("/login");
+    if (user.status === "suspended") redirect("/unauthorized");
+    // Registered sellers whose status is still `pending` get the regular
+    // buyer dashboard; the Seller Dashboard unlocks on activation.
+    redirect(dashboardPathFor(dashboardSegmentFor(user)));
 }

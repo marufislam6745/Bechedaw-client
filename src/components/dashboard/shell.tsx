@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Bell, Heart, LogOut, Menu, ShoppingCart, X, ChevronRight } from "lucide-react";
+import { Bell, Clock, Heart, LogOut, Menu, ShoppingCart, X, ChevronRight } from "lucide-react";
 
 import { cn } from "cn";
 import { authClient } from "@/src/lib/auth-client";
@@ -185,6 +185,20 @@ function ShellFrame({ role, user, children }: ShellProps) {
                 />
 
                 <main className="mx-auto w-full max-w-[1400px] px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
+                    {/* Registered sellers start in `pending` and keep the
+                        buyer experience until an admin sets their status to
+                        `active` — then the Seller Dashboard unlocks. */}
+                    {user.role === "seller" && user.status === "pending" ? (
+                        <div className="mb-5 flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                            <Clock size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+                            <p>
+                                <span className="font-semibold">Seller status: pending.</span>{" "}
+                                You can browse and buy like a regular buyer — the Seller Dashboard
+                                and seller features unlock as soon as an admin sets your status to
+                                active.
+                            </p>
+                        </div>
+                    ) : null}
                     {children}
                 </main>
             </div>

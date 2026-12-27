@@ -26,7 +26,13 @@ export default function SignUpPage() {
             callbackURL:'/dashboard'
         })
         if(data){
-            toast.success("Account create Successfully")
+            // Registered sellers start in `pending` — the Seller Dashboard
+            // unlocks once an admin activates the account.
+            if(userData.role === 'seller'){
+                toast.success("Seller account created — pending activation")
+            } else {
+                toast.success("Account create Successfully")
+            }
             // New accounts land on their own role dashboard immediately.
             router.push('/')
             router.refresh()

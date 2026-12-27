@@ -25,7 +25,7 @@ import { DataTable, Toolbar, type Column } from "@/src/components/dashboard/tabl
 import { StatusBadge } from "@/src/components/dashboard/badge";
 import { OrderTracker } from "@/src/components/dashboard/order-tracker";
 import { Modal } from "@/src/components/dashboard/modal";
-import { ROLE_DASHBOARD } from "@/src/lib/roles";
+import { ROLE_DASHBOARD, dashboardSegmentFor } from "@/src/lib/roles";
 
 type StatusFilter = "all" | OrderStatus;
 
@@ -236,7 +236,7 @@ export function BuyerOrders() {
                     title="My Orders"
                     description="Place orders, track every step and cancel or remove them based on status."
                     actions={
-                        <Link href={`${ROLE_DASHBOARD[user.role]}/browse`}>
+                        <Link href={`${ROLE_DASHBOARD[dashboardSegmentFor(user)]}/browse`}>
                             <Btn>
                                 <ShoppingBag size={15} /> New order
                             </Btn>
@@ -279,7 +279,7 @@ export function BuyerOrders() {
                         title="Ready for your first order"
                         description="Browse the catalogue and check out to see orders here."
                         action={
-                            <Link href={`${ROLE_DASHBOARD[user.role]}/browse`}>
+                            <Link href={`${ROLE_DASHBOARD[dashboardSegmentFor(user)]}/browse`}>
                                 <Btn>Browse products</Btn>
                             </Link>
                         }

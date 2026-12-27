@@ -4,8 +4,13 @@
  */
 export type Role = "admin" | "user" | "seller";
 
-/** Account state stored on the `user` document; suspended accounts are locked out. */
-export type AccountStatus = "active" | "suspended";
+/**
+ * Single account lifecycle state stored on the `user` document as `status`:
+ * `active` = normal account, `suspended` = locked out everywhere,
+ * `pending` = registered with the seller role, awaiting admin activation
+ * (blocked from the Seller Dashboard until an admin sets it to `active`).
+ */
+export type AccountStatus = "active" | "suspended" | "pending";
 
 export const ROLES: Role[] = ["admin", "user", "seller"];
 
@@ -30,6 +35,19 @@ export const ROLE_DASHBOARD: Record<Role, string> = {
     seller: "/dashboard/seller",
 };
 
+/**
+ * Dashboard segment a session user should be linked to from shared pages:
+ * sellers whose `status` is still `pending` stay on the buyer dashboard
+ * until an admin activates them, everyone else follows their own role.
+ */
+export function dashboardSegmentFor(user: {
+    role: Role;
+    status?: AccountStatus;
+}): Role {
+    if (user.role === "seller" && user.status === "pending") return "user";
+    return user.role;
+}
+
 /** Gradient accent used for the avatar / brand block of each dashboard. */
 export const ROLE_ACCENT: Record<Role, string> = {
     admin: "from-purple-600 to-fuchsia-600",
@@ -44,6 +62,8 @@ export type DashboardUser = {
     email: string;
     image?: string | null;
     role: Role;
+    /** Single account lifecycle state (`pending` only ever belongs to sellers). */
+    status?: AccountStatus;
 };
 
 export function isRole(value: unknown): value is Role {
