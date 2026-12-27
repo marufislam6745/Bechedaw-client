@@ -11,7 +11,7 @@ import toast from "react-hot-toast";
 export default function LogInPage() {
     const [showPassword, setShowPassword] = useState(false);
 
-    const router=useRouter()
+    const router = useRouter()
 
     const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault()
@@ -37,6 +37,12 @@ export default function LogInPage() {
         if (error) {
             toast.error(error.message || 'Something error!')
         }
+    }
+
+    const handleGooglebtn = async () => {
+        await authClient.signIn.social({
+            provider: "google"
+        })
     }
 
     return (
@@ -124,6 +130,7 @@ export default function LogInPage() {
                     {/* Google */}
                     <button
                         type="button"
+                        onClick={handleGooglebtn}
                         className="w-full flex items-center justify-center gap-3 py-3.5 rounded-xl border border-gray-200 text-gray-700 font-semibold hover:bg-purple-50 hover:border-purple-200 transition"
                     >
                         <svg width="21" height="21" viewBox="0 0 48 48">

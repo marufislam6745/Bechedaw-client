@@ -13,7 +13,7 @@ export default function SignUpPage() {
     const [showPassword, setShowPassword] = useState(false);
     const [role, setRole] = useState("user");
 
-    const router=useRouter()
+    const router = useRouter()
 
     const handlesignUp = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault()
@@ -23,12 +23,12 @@ export default function SignUpPage() {
 
         const { data, error } = await authClient.signUp.email({
             ...userData,
-            callbackURL:'/dashboard'
+            callbackURL: '/dashboard'
         })
-        if(data){
+        if (data) {
             // Registered sellers start in `pending` — the Seller Dashboard
             // unlocks once an admin activates the account.
-            if(userData.role === 'seller'){
+            if (userData.role === 'seller') {
                 toast.success("Seller account created — pending activation")
             } else {
                 toast.success("Account create Successfully")
@@ -37,9 +37,15 @@ export default function SignUpPage() {
             router.push('/')
             router.refresh()
         }
-        if(error){
+        if (error) {
             toast.error(error.message || 'Something error!')
         }
+    }
+
+    const handleGooglebtn = async () => {
+        await authClient.signIn.social({
+            provider: "google"
+        })
     }
 
     return (
@@ -168,6 +174,7 @@ export default function SignUpPage() {
                     {/* Google */}
                     <button
                         type="button"
+                        onClick={handleGooglebtn}
                         className="w-full flex items-center justify-center gap-3 py-3.5 rounded-xl border border-gray-200 text-gray-700 font-semibold hover:bg-purple-50 hover:border-purple-200 transition"
                     >
                         <svg width="21" height="21" viewBox="0 0 48 48">
