@@ -73,6 +73,9 @@ const statusTone: Record<string, Tone> = {
     refunded: "fuchsia",
     /* accounts */
     suspended: "rose",
+    /* seller applications */
+    approved: "emerald",
+    rejected: "rose",
     /* reviews */
     published: "emerald",
     flagged: "rose",

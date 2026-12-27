@@ -74,7 +74,15 @@ export async function requireRole(role: Role): Promise<SessionUser> {
     const user = await getSessionUser();
     if (!user) redirect("/login");
     if (user.status === "suspended") redirect("/unauthorized");
-    if (user.role !== role) redirect("/unauthorized");
+    if (user.role !== role) {
+        // An approved seller who still has a buyer route open (for example the
+        // Become a Seller page they applied from) lands on their seller
+        // dashboard instead of the generic unauthorized page.
+        if (role === "user" && user.role === "seller") {
+            redirect(dashboardPathFor(user.role));
+        }
+        redirect("/unauthorized");
+    }
     return user;
 }
 

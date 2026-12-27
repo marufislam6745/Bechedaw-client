@@ -13,6 +13,7 @@ import {
     Store,
     TrendingUp,
     Truck,
+    UserPlus,
     Users,
 } from "lucide-react";
 
@@ -71,6 +72,12 @@ export const NAV: Record<Role, NavGroup[]> = {
                     hint: "Suspend and manage every seller on the platform",
                 },
                 {
+                    label: "All Seller Applications",
+                    href: "/dashboard/admin/seller-applications",
+                    icon: UserPlus,
+                    hint: "Review Become a Seller applications — approve or reject and promote buyers to sellers",
+                },
+                {
                     label: "Product Listings",
                     href: "/dashboard/admin/products",
                     icon: Package,
@@ -123,6 +130,17 @@ export const NAV: Record<Role, NavGroup[]> = {
                     href: "/dashboard/user",
                     icon: LayoutDashboard,
                     hint: "Your orders, wishlist and account activity in one place",
+                },
+            ],
+        },
+        {
+            title: "Selling",
+            items: [
+                {
+                    label: "Become a Seller",
+                    href: "/dashboard/user/become-seller",
+                    icon: Store,
+                    hint: "Apply to start selling on Bechedaw.com — business details and NID verification",
                 },
             ],
         },

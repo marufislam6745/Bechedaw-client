@@ -10,7 +10,21 @@ import {
     type ReactNode,
 } from "react";
 
-import { ordersApi, paymentsApi, productsApi, reviewsApi, usersApi, type NewProductInput, type ProductPatch } from "@/src/lib/api";
+import {
+    ApiError,
+    notificationsApi,
+    ordersApi,
+    paymentsApi,
+    productsApi,
+    reviewsApi,
+    sellerApplicationsApi,
+    usersApi,
+    type AppNotification,
+    type NewProductInput,
+    type ProductPatch,
+    type SellerApplication,
+    type SellerApplicationStatus,
+} from "@/src/lib/api";
 import { readCart, writeCart } from "@/src/lib/cart";
 import type { AccountStatus, DashboardUser } from "@/src/lib/roles";
 import {
@@ -70,6 +84,21 @@ type DashboardContextValue = {
     wishlist: string[];
     toasts: Toast[];
 
+    /* seller applications (API backed) ------------------------------- */
+    /** The signed-in buyer's latest application (null before applying). */
+    myApplication: SellerApplication | null;
+    myApplicationLoading: boolean;
+    myApplicationError: string | null;
+    /** Admin review queue — every application on the platform. */
+    applications: SellerApplication[];
+    applicationsLoading: boolean;
+    applicationsError: string | null;
+
+    /* notifications (API backed) ------------------------------------- */
+    notifications: AppNotification[];
+    /** Unread count driving the bell badge. */
+    unreadNotifications: number;
+
     /* catalogue ------------------------------------------------------ */
     addToCart: (productId: string, qty?: number) => void;
     removeFromCart: (productId: string) => void;
@@ -107,6 +136,26 @@ type DashboardContextValue = {
     /* accounts ------------------------------------------------------- */
     updateUserStatus: (userId: string, status: AccountStatus) => Promise<void>;
     setTransactionStatus: (transactionId: string, status: PaymentStatus) => void;
+
+    /* seller applications (API backed) ------------------------------- */
+    submitSellerApplication: (input: {
+        businessName: string;
+        description: string;
+        document: File;
+    }) => Promise<SellerApplication | null>;
+    /** Re-reads the caller's application (status card / approval polling). */
+    refreshMyApplication: () => Promise<void>;
+    /** Re-reads the admin review queue (error retry). */
+    refreshApplications: () => Promise<void>;
+    reviewSellerApplication: (
+        applicationId: string,
+        status: SellerApplicationStatus,
+        note?: string,
+    ) => Promise<SellerApplication | null>;
+
+    /* notifications (API backed) ------------------------------------- */
+    markNotificationRead: (notificationId: string) => void;
+    markAllNotificationsRead: () => void;
 
     /* misc ----------------------------------------------------------- */
     addActivity: (input: { type: ActivityType; message: string; tone: Activity["tone"] }) => void;
@@ -155,6 +204,16 @@ export function DashboardProvider({
     const [cart, setCart] = useState<CartItem[]>([]);
     const [wishlist, setWishlist] = useState<string[]>([]);
     const [toasts, setToasts] = useState<Toast[]>([]);
+    // Seller applications: `mine` drives the Become a Seller status card for
+    // buyers, `applications` is the admin review queue.
+    const [myApplication, setMyApplication] = useState<SellerApplication | null>(null);
+    const [myApplicationLoading, setMyApplicationLoading] = useState(user.role === "user");
+    const [myApplicationError, setMyApplicationError] = useState<string | null>(null);
+    const [applications, setApplications] = useState<SellerApplication[]>([]);
+    const [applicationsLoading, setApplicationsLoading] = useState(user.role === "admin");
+    const [applicationsError, setApplicationsError] = useState<string | null>(null);
+    // Personal notification feed behind the bell menu (every role).
+    const [notifications, setNotifications] = useState<AppNotification[]>([]);
 
     /* ------------------------------------------- cart: localStorage sharing */
 
@@ -373,6 +432,119 @@ export function DashboardProvider({
         };
 
         void loadPayments();
+        return () => {
+            cancelled = true;
+        };
+    }, [user.id]);
+
+    /* ------------------------- seller applications: API loading */
+
+    const loadMyApplication = useCallback(async () => {
+        setMyApplicationLoading(true);
+        try {
+            const application = await sellerApplicationsApi.mine();
+            setMyApplication(application);
+            setMyApplicationError(null);
+        } catch (error) {
+            setMyApplicationError(
+                error instanceof Error ? error.message : "Failed to load your application",
+            );
+        } finally {
+            setMyApplicationLoading(false);
+        }
+    }, []);
+
+    const loadApplications = useCallback(async () => {
+        setApplicationsLoading(true);
+        try {
+            const all = await sellerApplicationsApi.list();
+            setApplications(all);
+            setApplicationsError(null);
+        } catch (error) {
+            setApplicationsError(
+                error instanceof Error ? error.message : "Failed to load applications",
+            );
+        } finally {
+            setApplicationsLoading(false);
+        }
+    }, []);
+
+    useEffect(() => {
+        // Only buyers track an application — the role layouts remount this
+        // provider per dashboard, so sellers/admins never run this load.
+        if (user.role !== "user") return;
+
+        let cancelled = false;
+        const load = async () => {
+            setMyApplicationLoading(true);
+            try {
+                const application = await sellerApplicationsApi.mine();
+                if (!cancelled) {
+                    setMyApplication(application);
+                    setMyApplicationError(null);
+                }
+            } catch (error) {
+                if (!cancelled) {
+                    setMyApplicationError(
+                        error instanceof Error ? error.message : "Failed to load your application",
+                    );
+                }
+            } finally {
+                if (!cancelled) setMyApplicationLoading(false);
+            }
+        };
+
+        void load();
+        return () => {
+            cancelled = true;
+        };
+    }, [user.role, user.id]);
+
+    useEffect(() => {
+        // Only admins see the review queue (the endpoint is admin-only).
+        if (user.role !== "admin") return;
+
+        let cancelled = false;
+        const load = async () => {
+            setApplicationsLoading(true);
+            try {
+                const all = await sellerApplicationsApi.list();
+                if (!cancelled) {
+                    setApplications(all);
+                    setApplicationsError(null);
+                }
+            } catch (error) {
+                if (!cancelled) {
+                    setApplicationsError(
+                        error instanceof Error ? error.message : "Failed to load applications",
+                    );
+                }
+            } finally {
+                if (!cancelled) setApplicationsLoading(false);
+            }
+        };
+
+        void load();
+        return () => {
+            cancelled = true;
+        };
+    }, [user.role]);
+
+    /* -------------------------------- notifications: API loading */
+
+    useEffect(() => {
+        let cancelled = false;
+        const loadNotifications = async () => {
+            try {
+                const all = await notificationsApi.list();
+                if (!cancelled) setNotifications(all);
+            } catch {
+                // The bell menu degrades to an empty feed if the API is
+                // unreachable — it must never break the dashboard shell.
+            }
+        };
+
+        void loadNotifications();
         return () => {
             cancelled = true;
         };
@@ -834,6 +1006,127 @@ export function DashboardProvider({
         [addActivity, pushToast, toastError],
     );
 
+    /* ------------------------------ seller applications */
+
+    /** Posts the Become a Seller form (multipart: fields + document file). */
+    const submitSellerApplication = useCallback(
+        async (input: {
+            businessName: string;
+            description: string;
+            document: File;
+        }): Promise<SellerApplication | null> => {
+            try {
+                const created = await sellerApplicationsApi.submit(input);
+                setMyApplication(created);
+                setMyApplicationError(null);
+                addActivity({
+                    type: "user",
+                    message: `Seller application submitted: ${created.businessName}`,
+                    tone: "info",
+                });
+                pushToast("Application submitted for review");
+                return created;
+            } catch (error) {
+                toastError("Failed to submit application", error);
+                // A duplicate (409) means a pending application already exists —
+                // reload it so the status card replaces the form.
+                if (error instanceof ApiError && error.status === 409) {
+                    void loadMyApplication();
+                }
+                return null;
+            }
+        },
+        [addActivity, pushToast, toastError, loadMyApplication],
+    );
+
+    const refreshMyApplication = useCallback(async () => {
+        await loadMyApplication();
+    }, [loadMyApplication]);
+
+    const refreshApplications = useCallback(async () => {
+        await loadApplications();
+    }, [loadApplications]);
+
+    /**
+     * Admin approve/reject. Approval promotes the applicant's account to the
+     * `seller` role server side, so the refreshed user record is merged back
+     * into the account list; rejection only touches the application (the
+     * applicant is notified through their bell menu).
+     */
+    const reviewSellerApplication = useCallback(
+        async (
+            applicationId: string,
+            status: SellerApplicationStatus,
+            note?: string,
+        ): Promise<SellerApplication | null> => {
+            try {
+                const { application, user: applicant } = await sellerApplicationsApi.review(
+                    applicationId,
+                    status,
+                    note,
+                );
+                setApplications((current) =>
+                    current.map((entry) => (entry.id === applicationId ? application : entry)),
+                );
+                if (applicant) {
+                    setUsers((current) =>
+                        current.map((account) =>
+                            account.id === applicant.id ? applicant : account,
+                        ),
+                    );
+                }
+                addActivity({
+                    type: "seller",
+                    message:
+                        status === "approved"
+                            ? `Seller application approved: ${application.businessName} (${application.applicantName})`
+                            : `Seller application rejected: ${application.businessName} (${application.applicantName})`,
+                    tone: status === "approved" ? "success" : "warning",
+                });
+                pushToast(
+                    status === "approved"
+                        ? "Approved — the applicant is now a seller"
+                        : "Application rejected — the applicant was notified",
+                    status === "approved" ? "success" : "info",
+                );
+                return application;
+            } catch (error) {
+                toastError("Failed to update application", error);
+                return null;
+            }
+        },
+        [addActivity, pushToast, toastError],
+    );
+
+    /* ------------------------------------------- notifications */
+
+    /** Optimistically marks one notification as read, then persists it. */
+    const markNotificationRead = useCallback((notificationId: string) => {
+        setNotifications((current) =>
+            current.map((entry) =>
+                entry.id === notificationId ? { ...entry, read: true } : entry,
+            ),
+        );
+        void notificationsApi.markRead(notificationId).catch(() => {
+            // Best effort — the feed is reloaded on the next visit.
+        });
+    }, []);
+
+    /** Optimistically clears the whole unread badge. */
+    const markAllNotificationsRead = useCallback(() => {
+        setNotifications((current) =>
+            current.map((entry) => (entry.read ? entry : { ...entry, read: true })),
+        );
+        void notificationsApi.markAllRead().catch(() => {
+            // Best effort — the feed is reloaded on the next visit.
+        });
+    }, []);
+
+    const unreadNotifications = useMemo(
+        () => notifications.reduce((total, entry) => (entry.read ? total : total + 1), 0),
+        [notifications],
+    );
+
     const setTransactionStatus = useCallback(
         (transactionId: string, status: PaymentStatus) => {
             setTransactions((current) =>
@@ -871,6 +1164,14 @@ export function DashboardProvider({
             cart,
             wishlist,
             toasts,
+            myApplication,
+            myApplicationLoading,
+            myApplicationError,
+            applications,
+            applicationsLoading,
+            applicationsError,
+            notifications,
+            unreadNotifications,
             addToCart,
             removeFromCart,
             clearCart,
@@ -894,6 +1195,12 @@ export function DashboardProvider({
             adjustStock,
             updateUserStatus,
             setTransactionStatus,
+            submitSellerApplication,
+            refreshMyApplication,
+            refreshApplications,
+            reviewSellerApplication,
+            markNotificationRead,
+            markAllNotificationsRead,
             addActivity,
             pushToast,
             dismissToast,
@@ -922,6 +1229,14 @@ export function DashboardProvider({
             cart,
             wishlist,
             toasts,
+            myApplication,
+            myApplicationLoading,
+            myApplicationError,
+            applications,
+            applicationsLoading,
+            applicationsError,
+            notifications,
+            unreadNotifications,
             addToCart,
             removeFromCart,
             clearCart,
@@ -945,6 +1260,12 @@ export function DashboardProvider({
             adjustStock,
             updateUserStatus,
             setTransactionStatus,
+            submitSellerApplication,
+            refreshMyApplication,
+            refreshApplications,
+            reviewSellerApplication,
+            markNotificationRead,
+            markAllNotificationsRead,
             addActivity,
             pushToast,
             dismissToast,

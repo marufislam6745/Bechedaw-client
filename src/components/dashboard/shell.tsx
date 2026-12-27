@@ -210,7 +210,14 @@ function TopBar({
     onOpenMenu: () => void;
 }) {
     const router = useRouter();
-    const { activity, cartCount } = useDashboard();
+    const {
+        activity,
+        cartCount,
+        notifications,
+        unreadNotifications,
+        markNotificationRead,
+        markAllNotificationsRead,
+    } = useDashboard();
 
     const handleLogout = async () => {
         await authClient.signOut();
@@ -274,23 +281,95 @@ function TopBar({
                         render={
                             <button
                                 type="button"
-                                aria-label="Notifications"
+                                aria-label={
+                                    unreadNotifications > 0
+                                        ? `Notifications, ${unreadNotifications} unread`
+                                        : "Notifications"
+                                }
                                 className="relative rounded-lg p-2 text-gray-500 transition hover:bg-purple-50 hover:text-purple-700"
                             >
                                 <Bell size={20} />
-                                <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-purple-600 ring-2 ring-white" />
+                                {unreadNotifications > 0 ? (
+                                    <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-purple-600 px-1 text-[10px] font-bold text-white ring-2 ring-white">
+                                        {unreadNotifications > 9 ? "9+" : unreadNotifications}
+                                    </span>
+                                ) : null}
                             </button>
                         }
                     />
                     <DropdownMenuContent align="end" className="w-80 bg-white p-0 text-black">
-                        <DropdownMenuLabel className="px-3 py-2.5 text-sm font-bold text-gray-900">
-                            Recent activity
+                        <DropdownMenuLabel className="flex items-center justify-between px-3 py-2.5 text-sm font-bold text-gray-900">
+                            <span>Notifications</span>
+                            {unreadNotifications > 0 ? (
+                                <button
+                                    type="button"
+                                    onClick={markAllNotificationsRead}
+                                    className="text-xs font-semibold text-purple-700 hover:underline"
+                                >
+                                    Mark all read
+                                </button>
+                            ) : null}
                         </DropdownMenuLabel>
                         <DropdownMenuSeparator className="mx-0" />
-                        <ul className="max-h-72 divide-y divide-purple-50 overflow-y-auto">
-                            {activity.slice(0, 5).map((entry) => (
+                        <div className="max-h-52 divide-y divide-purple-50 overflow-y-auto">
+                            {notifications.length === 0 ? (
+                                <p className="px-3 py-5 text-center text-xs text-gray-400">
+                                    You&apos;re all caught up
+                                </p>
+                            ) : (
+                                notifications.slice(0, 12).map((notification) => (
+                                    <DropdownMenuItem
+                                        key={notification.id}
+                                        onClick={() => {
+                                            markNotificationRead(notification.id);
+                                            if (notification.link) router.push(notification.link);
+                                        }}
+                                        className={cn(
+                                            "flex-col items-start gap-0.5 px-3 py-2.5 text-left",
+                                            notification.read
+                                                ? "bg-transparent focus:bg-purple-50"
+                                                : "bg-purple-50/70 focus:bg-purple-100",
+                                        )}
+                                    >
+                                        <span className="flex w-full items-start gap-2">
+                                            <span
+                                                aria-hidden
+                                                className={cn(
+                                                    "mt-1.5 size-1.5 shrink-0 rounded-full",
+                                                    notification.read ? "bg-transparent" : "bg-purple-600",
+                                                )}
+                                            />
+                                            <span className="min-w-0 flex-1">
+                                                <span
+                                                    className={cn(
+                                                        "block text-sm leading-snug",
+                                                        notification.read
+                                                            ? "font-normal text-gray-600"
+                                                            : "font-semibold text-gray-900",
+                                                    )}
+                                                >
+                                                    {notification.title}
+                                                </span>
+                                                <span className="mt-0.5 block text-xs leading-snug text-gray-500">
+                                                    {notification.message}
+                                                </span>
+                                                <span className="mt-1 block text-[11px] text-gray-400">
+                                                    {relativeTime(notification.createdAt)}
+                                                </span>
+                                            </span>
+                                        </span>
+                                    </DropdownMenuItem>
+                                ))
+                            )}
+                        </div>
+                        <DropdownMenuSeparator className="mx-0" />
+                        <DropdownMenuLabel className="px-3 py-2 text-xs font-semibold text-gray-500">
+                            Recent activity
+                        </DropdownMenuLabel>
+                        <ul className="max-h-32 divide-y divide-purple-50 overflow-y-auto">
+                            {activity.slice(0, 3).map((entry) => (
                                 <li key={entry.id} className="px-3 py-2.5">
-                                    <p className="text-sm leading-snug text-gray-700">
+                                    <p className="text-xs leading-snug text-gray-700">
                                         {entry.message}
                                     </p>
                                     <p className="mt-0.5 text-[11px] text-gray-400">

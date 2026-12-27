@@ -8,7 +8,11 @@
 import type { Order, OrderStatus, Payment, PlatformUser, Product, Review, ReviewStatus } from "@/src/lib/mock-data";
 import type { AccountStatus } from "@/src/lib/roles";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
+export const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
+
+/** Turns a stored relative path (`/uploads/…`) into an absolute API URL. */
+export const absoluteUrl = (pathOrUrl: string): string =>
+    /^https?:\/\//.test(pathOrUrl) ? pathOrUrl : `${API_BASE}${pathOrUrl}`;
 
 export class ApiError extends Error {
     readonly status: number;
@@ -41,6 +45,31 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
         throw new ApiError(0, "Could not reach the server. Is the API running on port 5000?");
     }
 
+    return unwrap<T>(response);
+}
+
+/**
+ * Multipart upload variant of `request` — used by the seller application
+ * form. The browser sets the `Content-Type` boundary itself, so no JSON
+ * header is attached here.
+ */
+async function uploadRequest<T>(path: string, formData: FormData): Promise<T> {
+    let response: Response;
+    try {
+        response = await fetch(`${API_BASE}/api/v1${path}`, {
+            method: "POST",
+            credentials: "include",
+            body: formData,
+        });
+    } catch {
+        throw new ApiError(0, "Could not reach the server. Is the API running on port 5000?");
+    }
+
+    return unwrap<T>(response);
+}
+
+/** Unwraps the `{ success, data, message }` envelope used by the server. */
+async function unwrap<T>(response: Response): Promise<T> {
     const payload = (await response.json().catch(() => null)) as Envelope<T> | null;
     if (!response.ok || !payload?.success) {
         throw new ApiError(response.status, payload?.message ?? "Request failed");
@@ -214,5 +243,101 @@ export const reviewsApi = {
     remove: (id: string) =>
         request<null>(`/reviews/${id}`, {
             method: "DELETE",
+        }),
+};
+
+/* --------------------------------------------------- seller applications */
+
+export type SellerApplicationStatus = "pending" | "approved" | "rejected";
+
+/** A "Become a Seller" application from the `sellerApplications` collection. */
+export interface SellerApplication {
+    id: string;
+    applicantId: string;
+    applicantName: string;
+    applicantEmail: string;
+    businessName: string;
+    description: string;
+    /** Relative URL of the uploaded NID/document (`/uploads/…`). */
+    documentUrl: string;
+    documentName: string;
+    documentSize: number;
+    status: SellerApplicationStatus;
+    note: string | null;
+    reviewedAt: string | null;
+    reviewedByName: string | null;
+    createdAt: string;
+    updatedAt: string;
+}
+
+/**
+ * Answer of `PATCH /seller-applications/:id/status`: the updated application
+ * plus the applicant's refreshed account (role becomes `seller` on approval).
+ */
+export interface SellerApplicationReview {
+    application: SellerApplication;
+    user: PlatformUser | null;
+}
+
+export interface NewSellerApplicationInput {
+    businessName: string;
+    description: string;
+    /** NID / verification document (image or PDF, max 5 MB). */
+    document: File;
+}
+
+/**
+ * Seller application APIs (see `project-server/src/modules/sellerApplication`).
+ *
+ * `mine()` returns the caller's latest application (or null) and drives the
+ * status card on `/dashboard/user/become-seller`; `list()` is admin only and
+ * `review()` promotes the applicant to the `seller` role on approval.
+ */
+export const sellerApplicationsApi = {
+    mine: () => request<SellerApplication | null>("/seller-applications/mine"),
+
+    list: () => request<SellerApplication[]>("/seller-applications"),
+
+    submit: (input: NewSellerApplicationInput) => {
+        const formData = new FormData();
+        formData.append("businessName", input.businessName);
+        formData.append("description", input.description);
+        formData.append("document", input.document);
+        return uploadRequest<SellerApplication>("/seller-applications", formData);
+    },
+
+    review: (id: string, status: SellerApplicationStatus, note?: string) =>
+        request<SellerApplicationReview>(`/seller-applications/${id}/status`, {
+            method: "PATCH",
+            body: JSON.stringify({ status, ...(note ? { note } : {}) }),
+        }),
+};
+
+/* --------------------------------------------------------- notifications */
+
+/** An entry in the personal notification feed behind the bell menu. */
+export interface AppNotification {
+    id: string;
+    userId: string;
+    title: string;
+    message: string;
+    type: string;
+    link: string | null;
+    read: boolean;
+    createdAt: string;
+}
+
+/** Notification APIs (see `project-server/src/modules/notification`). */
+export const notificationsApi = {
+    list: () => request<AppNotification[]>("/notifications"),
+
+    markRead: (id: string) =>
+        request<AppNotification>(`/notifications/${id}/read`, {
+            method: "PATCH",
+        }),
+
+    markAllRead: () =>
+        request<{ updated: number }>("/notifications/read-all", {
+            method: "POST",
         }),
 };
