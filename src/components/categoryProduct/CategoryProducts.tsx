@@ -211,7 +211,7 @@ export default function CategoryProducts({ products }: CategoryProductsProps) {
                                 {/* Product Image */}
                                 <div className="relative h-56 overflow-hidden bg-purple-50">
                                     <Image
-                                        src={product.image}
+                                        src={product.image || ""}
                                         alt={product.title}
                                         width={100}
                                         height={100}
