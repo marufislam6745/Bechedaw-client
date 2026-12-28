@@ -121,7 +121,6 @@ export default function SignUpPage() {
                                     required
                                     className="w-full pl-12 py-4 rounded-2xl bg-gray-50 border border-gray-200 text-base text-gray-700 outline-none transition-all duration-300 focus:bg-white focus:border-purple-600 focus:ring-4 focus:ring-purple-100 hover:border-purple-300 cursor-pointer"
                                 >
-                                    <option value="admin">Admin</option>
                                     <option value="user">User</option>
                                     <option value="seller">Seller</option>
                                 </select>
